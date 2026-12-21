@@ -1,0 +1,49 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Zest &amp; Spice Kitchen - orders</title><link rel="stylesheet" href="gate.css"><style>
+*{box-sizing:border-box}body{margin:0;font:15px system-ui,sans-serif;background:#0d2318;color:#f3efe0}
+header{display:flex;justify-content:space-between;align-items:center;padding:14px 22px;background:#12301f;border-bottom:2px solid #e8c25a}
+h1{margin:0;font-size:20px;color:#e8c25a}.tag{font-size:12px;background:#e8c25a;color:#0d2318;padding:3px 9px;border-radius:99px;font-weight:700}
+.cols{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;padding:16px}@media(max-width:900px){.cols{grid-template-columns:1fr}}
+.col h2{margin:0 0 10px;font-size:14px;letter-spacing:.08em;text-transform:uppercase;color:#9fc7ac}
+.card{background:#173a28;border:1px solid #2c5a41;border-radius:12px;padding:12px;margin-bottom:12px}
+.card.new{border-color:#e8c25a;box-shadow:0 0 0 2px rgba(232,194,90,.35)}
+.top{display:flex;justify-content:space-between;font-weight:700}.ref{color:#e8c25a}.muted{color:#9fc7ac;font-size:13px}
+ul{margin:8px 0;padding-left:18px}.note{background:#5a2a1c;color:#ffd9c9;border-radius:8px;padding:6px 9px;margin:6px 0;font-weight:700}
+button,select{font:inherit;border-radius:9px;border:0;padding:9px 12px;margin-top:6px}button{background:#e8c25a;color:#0d2318;font-weight:700;cursor:pointer}button:active{transform:scale(.97)}select{background:#0d2318;color:#f3efe0;border:1px solid #2c5a41}
+.empty{color:#6f9a80;font-style:italic}</style></head><body><header><h1>Zest &amp; Spice Kitchen &middot; orders</h1><span class="tag">SAMPLE RESTAURANT</span></header><div class="cols" id="c"></div>
+<script src="panel.js"></script><script>
+var known = {}, first = true;
+function beep() { try { var a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(); o.frequency.value = 880; o.connect(a.destination); o.start(); setTimeout(function () { o.stop(); }, 350); } catch (e) {} }
+var NEXT = { order: { new: ['accepted', 'Accept'], accepted: ['cooking', 'Start cooking'], cooking: ['ready', 'Mark ready'], ready: ['ontheway', 'Rider on the way'], ontheway: ['delivered', 'Delivered'] }, booking: { new: ['confirmed', 'Confirm booking'] } };
+function card(o) {
+  var h = '<div class="card ' + (o.status === 'new' ? 'new' : '') + '"><div class="top"><span class="ref">' + esc(o.ref) + '</span><span>' + (o.type === 'booking' ? 'TABLE' : (o.mode === 'pickup' ? 'PICKUP' : 'DELIVERY')) + '</span></div><div class="muted">' + esc(o.name) + ' &middot; ' + esc(o.phone) + '</div>';
+  if (o.type === 'booking' && o.booking) h += '<div>' + esc(o.booking.people) + ' people, ' + esc(o.booking.date) + ' ' + esc(o.booking.time) + ', ' + esc(o.booking.area) + '</div>' + (o.booking.note ? '<div class="note">' + esc(o.booking.note) + '</div>' : '');
+  else { h += '<ul>' + (o.items || []).map(function (i) { return '<li>' + esc(i.qty) + ' x ' + esc(i.label) + (i.note ? ' <b>(' + esc(i.note) + ')</b>' : '') + '</li>'; }).join('') + '</ul>'; if (o.note) h += '<div class="note">NOTE: ' + esc(o.note) + '</div>'; if (o.address) h += '<div class="muted">' + esc(o.address) + '</div>'; h += '<div><b>&#8358;' + Number(o.total).toLocaleString() + '</b> &middot; ' + esc(o.payment) + (o.paid ? ' (paid)' : '') + '</div>'; }
+  var n = (NEXT[o.type === 'booking' ? 'booking' : 'order'] || {})[o.status];
+  if (n && !(o.status === 'ready' && o.mode === 'pickup')) {
+    if (o.status === 'new' && o.type !== 'booking') h += '<select id="m' + esc(o.id) + '"><option>15</option><option selected>25</option><option>40</option><option>60</option></select> ';
+    h += '<button data-id="' + esc(o.id) + '" data-st="' + n[0] + '">' + n[1] + (o.status === 'new' && o.type !== 'booking' ? ' (ready in minutes)' : '') + '</button>';
+  }
+  if (o.status === 'ready' && o.mode === 'pickup') h += '<button data-id="' + esc(o.id) + '" data-st="delivered">Collected</button>';
+  return h + '</div>';
+}
+document.addEventListener('click', async function (e) {
+  var b = e.target.closest('button[data-st]'); if (!b) return;
+  b.disabled = true;
+  var m = document.getElementById('m' + b.dataset.id), body = { op: 'status', id: b.dataset.id, status: b.dataset.st };
+  if (m) body.ready_min = parseInt(m.value, 10);
+  try { await call(body); } catch (x) { alert(x.message); }
+  load();
+});
+function render(rows) {
+  var g = { a: [], b: [], c: [], d: [] };
+  rows.forEach(function (o) { var s = o.status; (s === 'new' ? g.a : (s === 'accepted' || s === 'cooking') ? g.b : (s === 'ready' || s === 'ontheway') ? g.c : g.d).push(o); });
+  g.d = g.d.slice(0, 8);
+  var t = { a: 'New', b: 'In the kitchen', c: 'Ready / out', d: 'Done' }, h = '';
+  ['a', 'b', 'c', 'd'].forEach(function (k) { h += '<div class="col"><h2>' + t[k] + ' (' + g[k].length + ')</h2>' + (g[k].length ? g[k].map(card).join('') : '<div class="empty">Nothing here</div>') + '</div>'; });
+  document.getElementById('c').innerHTML = h;
+  var fresh = false; rows.forEach(function (o) { if (!known[o.id] && o.status === 'new') fresh = true; known[o.id] = 1; });
+  if (fresh && !first) beep(); first = false;
+}
+function load() { if (document.activeElement && document.activeElement.tagName === 'SELECT') return; call({ op: 'orders' }).then(function (j) { render(j.rows); }).catch(function () {}); }
+if (!session()) signIn(); else { load(); setInterval(load, 5000); }
+</script></body></html>
