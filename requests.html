@@ -84,7 +84,6 @@ select.btn{padding:9px 10px}
 #send.show{display:block}#send p{margin:0 0 10px;font-size:14px}#send .btn{margin-right:8px}
 </style></head><body><div class="bg"><i></i><i></i><i></i></div><div class="wrap">
 <header><div class="logo">CA</div><div><h1>Demo requests</h1><p class="sub">Read, qualify, then invite. Nobody reaches Sarah until you approve.</p></div><div class="live"><b></b>Live &middot; updates every minute</div></header>
-<nav class="nav"><a href="index.html">Leads</a><a class="on" href="requests.html">Demo requests</a><a href="kitchen.html">Kitchen</a></nav>
 <section class="stats" id="stats"></section>
 <div class="cfg" id="cfg"></div>
 <div id="send"></div>
@@ -140,7 +139,7 @@ document.addEventListener('click', async function (e) {
   }
   var g = e.target.closest('[data-gate]');
   if (g) { if (g.dataset.gate === 'on' && !confirm('Turn the gate ON? From now on only invited people (and you and your team) can reach Sarah.')) return; try { await call({ op: 'funnel_set', key: 'gate_on', value: g.dataset.gate }); } catch (x) { alert(x.message); } return load(); }
-  if (e.target.id === 'savenum') { try { var r = await call({ op: 'funnel_set', key: 'sarah_number', value: document.getElementById('num').value }); if (r.error) alert(r.error); } catch (x) { alert(x.message); } return load(); }
+  if (e.target.id === 'savenum') { var ok = false; try { var r = await call({ op: 'funnel_set', key: 'sarah_number', value: document.getElementById('num').value }); if (r.error) alert(r.error); else ok = true; } catch (x) { alert(x.message); } await load(); if (ok) { var b = document.getElementById('savenum'); if (b) { b.insertAdjacentHTML('afterend', ' <span style="color:#34d399;font-weight:700">Saved &#10003; invitations will now carry +' + esc(cfg.sarah_number) + '</span>'); } } return; }
   if (e.target.id === 'cp') navigator.clipboard.writeText(document.getElementById('send').dataset.msg);
   if (e.target.id === 'hide') document.getElementById('send').className = '';
 });
