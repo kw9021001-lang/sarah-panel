@@ -93,7 +93,7 @@ select.btn{padding:9px 10px}
 <script src="panel.js?v=4"></script><script>
 var rows = [], cfg = {}, cur = (location.hash || '#new').slice(1);
 var TR = { restaurant: 'Restaurant or food', salon: 'Salon, barber or spa', clinic: 'Clinic or healthcare', hotel: 'Hotel or guest house', real_estate: 'Real estate', retail: 'Shop or online seller', school: 'School or training', professional: 'Law, accounting or consulting', auto: 'Auto or mechanic', other: 'Something else' };
-var VOL = { under100: 'Under 100', '100to500': '100 to 500', over500: 'Over 500' };
+var VOL = { upto300: 'Up to 300 (Starter)', '301to1000': '301 to 1,000 (Growth)', over1000: 'More than 1,000 (Pro)', under100: 'Under 100', '100to500': '100 to 500 (old form)', over500: 'Over 500 (old form)' };
 var STAT = { requested: 'New', asked: 'Asked more', approved: 'Approved', chatting: 'Chatting', consult_booked: 'Consultation booked', consult_done: 'Consultation done', sample_demo: 'Industry demo', won: 'Won', lost: 'Lost', declined: 'Declined' };
 var GROUPS = [['new', 'New', ['requested', 'asked']], ['live', 'Invited', ['approved', 'chatting']], ['consult', 'Consultation', ['consult_booked', 'consult_done', 'sample_demo']], ['closed', 'Won / lost', ['won', 'lost']], ['declined', 'Declined', ['declined']], ['all', 'All', null]];
 function ago(t) { var s = (Date.now() - new Date(t).getTime()) / 1000; if (isNaN(s)) return ''; if (s < 60) return 'just now'; var m = Math.floor(s / 60); if (m < 60) return m + ' min ago'; var h = Math.floor(m / 60); if (h < 24) return h + ' h ago'; return Math.floor(h / 24) + ' d ago'; }
