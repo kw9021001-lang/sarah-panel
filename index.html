@@ -124,7 +124,7 @@ function card(r) {
   var rt = RANK[r.lead_rating] != null ? r.lead_rating : 'new';
   var tags = (r.consultation_wanted ? '<span class="tag go">Wants free consultation</span>' : '') + (r.wants_person ? '<span class="tag">Asked for a person</span>' : '');
   return '<article class="lead ' + rt + '"><div class="top"><div class="av">' + esc(ini(r.confirmed_name)) + '</div><div class="who"><h3>' + esc(r.confirmed_name || 'Name not given') + '</h3><button class="num" data-copy="+' + esc(r.wa_id) + '" title="Copy number">+' + esc(r.wa_id) + '</button></div><span class="badge ' + rt + '">' + (rt === 'hot' ? '<i></i>' : '') + rt + '</span></div>'
-    + (r.business ? '<p class="biz">' + esc(r.business) + '</p>' : '') + (r.need ? '<div class="need"><span>Need</span>' + esc(r.need) + '</div>' : '') + (r.chat_summary ? '<p class="sum">' + sumHtml(r.chat_summary) + '</p>' : '') + '<button class="trb" data-tr="' + esc(r.id) + '" data-name="' + esc(r.confirmed_name || r.business || ('+' + r.wa_id)) + '">Full transcript</button>'
+    + (r.business ? '<p class="biz">' + esc(r.business) + '</p>' : '') + (r.need ? '<div class="need"><span>Need</span>' + esc(r.need) + '</div>' : '') + (r.chat_summary ? '<p class="sum">' + sumHtml(r.chat_summary) + '</p>' : '') + '<button class="trb" data-tr="' + esc(r.id) + '" data-name="' + esc(r.confirmed_name || r.business || ('+' + r.wa_id)) + '">Full transcript</button> <button class="trb" data-rr="' + esc(r.id) + '">Refresh report</button>'
     + '<div class="foot"><div class="tags">' + tags + '</div><button class="tk' + (r.human_takeover ? ' on' : '') + '" data-id="' + esc(r.id) + '" data-on="' + (r.human_takeover ? 0 : 1) + '">' + (r.human_takeover ? 'You are replying. Tap to hand back to the receptionist' : 'I will reply myself (pause the receptionist)') + '</button><time>' + ago(r.updated_at) + '</time></div></article>';
 }
 function draw() {
@@ -147,6 +147,8 @@ q.addEventListener('input', draw);
 document.addEventListener('click', async function (e) {
   var t = e.target.closest('.tk');
   if (t) { t.disabled = true; try { await call({ op: 'takeover', id: t.dataset.id, on: t.dataset.on === '1' }); } catch (x) { alert(x.message); } return load(); }
+  var rr = e.target.closest('[data-rr]');
+  if (rr) { rr.disabled = true; rr.textContent = 'Reading the conversation...'; try { await call({ op: 'rerate', id: rr.dataset.rr }); } catch (x) { alert(x.message); } return load(); }
   var tb = e.target.closest('[data-tr]');
   if (tb) return openTr(tb.dataset.tr, tb.dataset.name);
   if (e.target.id === 'trx') return document.getElementById('tr').close();
