@@ -9,8 +9,8 @@ h1{margin:0;font-size:20px;color:#e8c25a}.tag{font-size:12px;background:#e8c25a;
 .top{display:flex;justify-content:space-between;font-weight:700}.ref{color:#e8c25a}.muted{color:#9fc7ac;font-size:13px}
 ul{margin:8px 0;padding-left:18px}.note{background:#5a2a1c;color:#ffd9c9;border-radius:8px;padding:6px 9px;margin:6px 0;font-weight:700}
 button,select{font:inherit;border-radius:9px;border:0;padding:9px 12px;margin-top:6px}button{background:#e8c25a;color:#0d2318;font-weight:700;cursor:pointer}button:active{transform:scale(.97)}select{background:#0d2318;color:#f3efe0;border:1px solid #2c5a41}
-.empty{color:#6f9a80;font-style:italic}</style></head><body><header><h1>Zest &amp; Spice Kitchen &middot; orders</h1><span class="tag">SAMPLE RESTAURANT</span></header><div class="cols" id="c"></div>
-<script src="panel.js?v=4"></script><script>
+.empty{color:#6f9a80;font-style:italic}</style></head><body><header><h1>Zest &amp; Spice Kitchen &middot; orders</h1><span class="tag">SAMPLE RESTAURANT</span><button id="clr" style="background:#5a2a1c;color:#ffd9c9;margin:0">Clear all sample orders</button></header><div class="cols" id="c"></div>
+<script src="panel.js?v=5"></script><script>
 var known = {}, first = true;
 function beep() { try { var a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(); o.frequency.value = 880; o.connect(a.destination); o.start(); setTimeout(function () { o.stop(); }, 350); } catch (e) {} }
 var NEXT = { order: { new: ['accepted', 'Accept'], accepted: ['cooking', 'Start cooking'], cooking: ['ready', 'Mark ready'], ready: ['ontheway', 'Rider on the way'], ontheway: ['delivered', 'Delivered'] }, booking: { new: ['confirmed', 'Confirm booking'] } };
@@ -24,9 +24,13 @@ function card(o) {
     h += '<button data-id="' + esc(o.id) + '" data-st="' + n[0] + '">' + n[1] + (o.status === 'new' && o.type !== 'booking' ? ' (ready in minutes)' : '') + '</button>';
   }
   if (o.status === 'ready' && o.mode === 'pickup') h += '<button data-id="' + esc(o.id) + '" data-st="delivered">Collected</button>';
+  h += '<button class="del" data-del="' + esc(o.id) + '" style="background:none;border:1px solid #7a3b2a;color:#ffb199;font-weight:600;font-size:12px;padding:5px 10px">Delete</button>';
   return h + '</div>';
 }
 document.addEventListener('click', async function (e) {
+  var dl = e.target.closest('button[data-del]');
+  if (dl) { if (!confirm('Delete this order for good? The customer is not told. This only affects the sample restaurant.')) return; dl.disabled = true; try { await call({ op: 'order_delete', id: dl.dataset.del }); } catch (x) { alert(x.message); } return load(); }
+  if (e.target.id === 'clr') { if (!confirm('Delete ALL sample orders and bookings for good? This cannot be undone. Customers are not told.')) return; try { await call({ op: 'orders_clear', confirm: 'delete all' }); } catch (x) { alert(x.message); } return load(); }
   var b = e.target.closest('button[data-st]'); if (!b) return;
   b.disabled = true;
   var m = document.getElementById('m' + b.dataset.id), body = { op: 'status', id: b.dataset.id, status: b.dataset.st };
