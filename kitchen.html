@@ -10,7 +10,7 @@ h1{margin:0;font-size:20px;color:#e8c25a}.tag{font-size:12px;background:#e8c25a;
 ul{margin:8px 0;padding-left:18px}.note{background:#5a2a1c;color:#ffd9c9;border-radius:8px;padding:6px 9px;margin:6px 0;font-weight:700}
 button,select{font:inherit;border-radius:9px;border:0;padding:9px 12px;margin-top:6px}button{background:#e8c25a;color:#0d2318;font-weight:700;cursor:pointer}button:active{transform:scale(.97)}select{background:#0d2318;color:#f3efe0;border:1px solid #2c5a41}
 .empty{color:#6f9a80;font-style:italic}</style></head><body><header><h1>Zest &amp; Spice Kitchen &middot; orders</h1><span class="tag">SAMPLE RESTAURANT</span></header><div class="cols" id="c"></div>
-<script src="panel.js?v=3"></script><script>
+<script src="panel.js?v=4"></script><script>
 var known = {}, first = true;
 function beep() { try { var a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(); o.frequency.value = 880; o.connect(a.destination); o.start(); setTimeout(function () { o.stop(); }, 350); } catch (e) {} }
 var NEXT = { order: { new: ['accepted', 'Accept'], accepted: ['cooking', 'Start cooking'], cooking: ['ready', 'Mark ready'], ready: ['ontheway', 'Rider on the way'], ontheway: ['delivered', 'Delivered'] }, booking: { new: ['confirmed', 'Confirm booking'] } };
