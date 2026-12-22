@@ -115,7 +115,7 @@ function draw() {
     .map(function (x) { return '<div class="stat" style="--c:' + x[2] + '"><span class="n">' + x[1] + '</span><span class="l">' + x[0] + '</span></div>'; }).join('');
   document.getElementById('chips').innerHTML = GROUPS.map(function (g) { return '<button class="chip' + (g[0] === cur ? ' on' : '') + '" data-f="' + g[0] + '">' + g[1] + ' (' + c(g[0]) + ')</button>'; }).join('');
   document.getElementById('cfg').innerHTML = 'Invitation gate: <span class="gate ' + (cfg.gate_on ? 'on' : 'off') + '">' + (cfg.gate_on ? 'ON, only invited people reach Sarah' : 'OFF, anyone can message Sarah') + '</span> <button class="btn" data-gate="' + (cfg.gate_on ? 'off' : 'on') + '">Turn ' + (cfg.gate_on ? 'off' : 'on') + '</button>'
-    + ' &nbsp; Sarah&rsquo;s public WhatsApp number: <input id="num" placeholder="2348031234567" value="' + esc(cfg.sarah_number || '') + '"><button class="btn" id="savenum">Save</button>' + (cfg.sarah_number ? '' : ' <span class="sub">Needed so invitations carry the link.</span>');
+    + ' &nbsp; Sarah&rsquo;s public WhatsApp number: <input id="num" placeholder="+234 803 123 4567" value="' + esc(cfg.sarah_number || '') + '"><button class="btn" id="savenum">Save</button>' + (cfg.sarah_number ? '' : ' <span class="sub">Needed so invitations carry the link.</span>');
   var list = rows.filter(function (r) { return inGroup(r, cur); });
   document.getElementById('list').innerHTML = list.length ? '<div class="grid">' + list.map(card).join('') + '</div>' : '<div class="empty">Nothing here yet.</div>';
 }

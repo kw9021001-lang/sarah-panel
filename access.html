@@ -93,7 +93,7 @@ select.btn{padding:9px 10px}
 </style></head><body><div class="bg"><i></i><i></i><i></i></div><div class="wrap">
 <header><div class="logo">CA</div><div><h1>Access list</h1><p class="sub">Add people by hand and choose what they can use. Removing someone switches them off at once.</p></div></header>
 <form class="addbox" id="add">
-<div><label for="n">Phone number</label><input id="n" placeholder="08031234567" inputmode="tel" required></div>
+<div><label for="n">Phone number</label><div style="display:grid;grid-template-columns:minmax(8.5rem,40%) 1fr;gap:.5rem"><select id="cc" aria-label="Country code"></select><input id="n" placeholder="0803 123 4567" inputmode="tel" required></div><p class="sub" style="margin:.3rem 0 0">Nigeria is pre-selected. Pick another country, or type the number starting with + and its country code.</p></div>
 <div><label for="l">Name or note</label><input id="l" placeholder="e.g. Tunde, investor"></div>
 <div><label for="v">They can use</label><select id="v">
 <option value="full">Everything (all demos, like me)</option>
@@ -107,7 +107,9 @@ select.btn{padding:9px 10px}
 <div class="bar" id="chips"></div>
 <div id="list"><div class="empty">Loading&hellip;</div></div>
 <footer>Private page. Do not share.</footer></div>
+<script src="countries.js?v=1"></script>
 <script src="panel.js?v=4"></script><script>
+document.getElementById('cc').innerHTML = phoneOptions('NG');
 var rows = [], cur = 'all';
 var KIND = { full: 'Full access', demo: 'One demo', closer: 'Closer only' };
 var TRN = { restaurant: 'Restaurant demo', salon: 'Salon demo', realestate: 'Real estate demo' };
@@ -129,7 +131,7 @@ function say(t, good) { var m = document.getElementById('msg'); m.textContent = 
 async function load() { try { rows = (await call({ op: 'access_list' })).rows; draw(); } catch (e) { if (e.message !== 'sign in') document.getElementById('list').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; } }
 document.getElementById('add').addEventListener('submit', async function (e) {
   e.preventDefault(); var b = document.getElementById('addb'); b.disabled = true;
-  try { var j = await call({ op: 'access_add', wa_id: document.getElementById('n').value, label: document.getElementById('l').value, level: document.getElementById('v').value, days: document.getElementById('d').value });
+  try { var j = await call({ op: 'access_add', wa_id: phoneFull(document.getElementById('cc').value, document.getElementById('n').value), label: document.getElementById('l').value, level: document.getElementById('v').value, days: document.getElementById('d').value });
     if (j.error) say(j.error, false); else { say('Added +' + j.wa_id + '. They can use it straight away.', true); document.getElementById('n').value = ''; document.getElementById('l').value = ''; }
   } catch (x) { say(x.message, false); }
   b.disabled = false; load();
