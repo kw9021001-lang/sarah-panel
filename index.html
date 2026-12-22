@@ -71,7 +71,7 @@ footer{padding:10px 0 40px;text-align:center;color:#5d6788;font-size:12px}
 <section class="stats" id="stats"></section>
 <div class="bar"><button class="chip" data-f="all">All</button><button class="chip" data-f="hot">Hot</button><button class="chip" data-f="warm">Warm</button><button class="chip" data-f="cold">Cold</button><button class="chip" data-f="new">New</button><input id="q" type="search" placeholder="Search leads" autocomplete="off"></div>
 <div id="list"><div class="empty">Loading&hellip;</div></div>
-<footer>Private page. Do not share. <a href="kitchen.html" style="color:#8b95b3">Kitchen screen</a></footer></div>
+<footer>Private page. Do not share. <a href="requests.html" style="color:#8b95b3">Demo requests</a> &middot; <a href="kitchen.html" style="color:#8b95b3">Kitchen screen</a></footer></div>
 <script src="panel.js"></script><script>
 var rows = [], cur = (location.hash || '#all').slice(1), q = document.getElementById('q');
 function ago(t) { var s = (Date.now() - new Date(t).getTime()) / 1000; if (isNaN(s)) return ''; if (s < 60) return 'just now'; var m = Math.floor(s / 60); if (m < 60) return m + ' min ago'; var h = Math.floor(m / 60); return h < 24 ? h + ' h ago' : Math.floor(h / 24) + ' d ago'; }
