@@ -50,6 +50,20 @@ h3{margin:0;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:elli
 .need{background:#ffffff0a;border:1px solid var(--line);border-radius:14px;padding:10px 13px;font-size:14px}
 .need span{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--mut);margin-bottom:2px}
 .sum{margin:12px 0 0;color:var(--mut);font-size:13.5px}
+.cr{color:var(--go);font-weight:600}
+.trb{margin-top:10px;font:inherit;font-size:12.5px;padding:8px 12px;border-radius:12px;border:1px solid var(--line);background:#ffffff0d;color:var(--ink);cursor:pointer}
+.trb:hover{background:#ffffff1a}
+dialog#tr{width:min(720px,94vw);max-height:88vh;border:1px solid var(--line);border-radius:18px;background:#10172c;color:var(--ink);padding:0}
+dialog#tr::backdrop{background:#000a}
+#trh{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#10172c}
+#trh h2{margin:0;font-size:16px}#trh button{font:inherit;font-size:12.5px;padding:7px 12px;border-radius:10px;border:1px solid var(--line);background:#ffffff0d;color:var(--ink);cursor:pointer}
+#trb{padding:14px 20px 24px;overflow:auto;max-height:calc(88vh - 70px)}
+.m{margin:8px 0;padding:9px 13px;border-radius:14px;font-size:13.5px;line-height:1.45;max-width:86%;white-space:pre-wrap}
+.m.in{background:#ffffff12}.m.out{background:#1c3a6b;margin-left:auto}
+.m small{display:block;color:var(--mut);font-size:11px;margin-bottom:3px}
+.cs{margin:16px 0 6px;padding:10px 13px;border:1px dashed var(--line);border-radius:12px;color:#c4cce4;font-size:13px}
+.cs b{display:block;color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px}
+
 .foot{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;margin-top:16px;padding-top:13px;border-top:1px solid var(--line)}
 .tags{display:flex;flex-wrap:wrap;gap:6px}
 .tag{font-size:11.5px;padding:4px 10px;border-radius:99px;background:#ffffff12;color:#c4cce4}
@@ -72,16 +86,45 @@ footer{padding:10px 0 40px;text-align:center;color:#5d6788;font-size:12px}
 <div class="bar"><button class="chip" data-f="all">All</button><button class="chip" data-f="hot">Hot</button><button class="chip" data-f="warm">Warm</button><button class="chip" data-f="cold">Cold</button><button class="chip" data-f="new">New</button><input id="q" type="search" placeholder="Search leads" autocomplete="off"></div>
 <div id="list"><div class="empty">Loading&hellip;</div></div>
 <footer>Private page. Do not share. <a href="requests.html" style="color:#8b95b3">Demo requests</a> &middot; <a href="kitchen.html" style="color:#8b95b3">Kitchen screen</a></footer></div>
+<dialog id="tr"><div id="trh"><h2 id="trt">Full transcript</h2><span><button id="trc">Copy all</button> <button id="trx">Close</button></span></div><div id="trb"></div></dialog>
 <script src="panel.js?v=4"></script><script>
 var rows = [], cur = (location.hash || '#all').slice(1), q = document.getElementById('q');
 function ago(t) { var s = (Date.now() - new Date(t).getTime()) / 1000; if (isNaN(s)) return ''; if (s < 60) return 'just now'; var m = Math.floor(s / 60); if (m < 60) return m + ' min ago'; var h = Math.floor(m / 60); return h < 24 ? h + ' h ago' : Math.floor(h / 24) + ' d ago'; }
 function ini(n) { var p = String(n || '').trim().split(/\s+/).filter(Boolean); return (p.length ? p.slice(0, 2).map(function (w) { return w[0]; }).join('') : '#').toUpperCase(); }
 var RANK = { hot: 0, warm: 1, cold: 2 };
+function sumHtml(s) { var m = /^(CONSULTATION REQUESTED:|Consultation not requested yet\.)/.exec(s); return m ? '<span class="cr">' + esc(m[1]) + '</span>' + esc(s.slice(m[1].length)) : esc(s); }
+function when(t) { try { return new Date(t).toLocaleString('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
+function msgHtml(m) {
+  var b = String(m.body || ''), call = m.channel === 'call' || /^\[Earlier phone call with Sarah\]/.test(b);
+  if (!call) return '<div class="m ' + (m.direction === 'in' ? 'in' : 'out') + '"><small>' + (m.direction === 'in' ? 'Customer' : 'Sarah') + ' &middot; chat &middot; ' + when(m.created_at) + '</small>' + esc(b) + '</div>';
+  b = b.replace(/^\[Earlier phone call with Sarah\]\s*/, '');
+  var i = b.search(/\sSarah: /), sum = i > -1 ? b.slice(0, i) : b, rest = i > -1 ? b.slice(i + 1) : '';
+  var out = '<div class="cs"><b>Phone call &middot; ' + when(m.created_at) + '</b>' + esc(sum.replace(/^Summary:\s*/, '')) + '</div>';
+  rest.split(/\s(?=(?:Sarah|Caller): )/).forEach(function (turn) {
+    var mm = /^(Sarah|Caller): ([\s\S]*)$/.exec(turn); if (!mm) return;
+    out += '<div class="m ' + (mm[1] === 'Sarah' ? 'out' : 'in') + '"><small>' + (mm[1] === 'Sarah' ? 'Sarah' : 'Customer') + ' &middot; call</small>' + esc(mm[2]) + '</div>';
+  });
+  return out;
+}
+function plainText(rows) {
+  return rows.map(function (m) {
+    var b = String(m.body || ''); if (m.channel === 'call' || /^\[Earlier phone call with Sarah\]/.test(b)) return '--- PHONE CALL ' + when(m.created_at) + ' ---\n' + b.replace(/^\[Earlier phone call with Sarah\]\s*/, '').replace(/\s(?=(?:Sarah|Caller): )/g, '\n');
+    return (m.direction === 'in' ? 'CUSTOMER' : 'SARAH') + ' (' + when(m.created_at) + '): ' + b;
+  }).join('\n\n');
+}
+var trRows = [];
+async function openTr(id, name) {
+  var d = document.getElementById('tr'), body = document.getElementById('trb');
+  document.getElementById('trt').textContent = 'Full transcript: ' + name;
+  body.innerHTML = '<p class="empty">Loading&hellip;</p>'; d.showModal();
+  try { trRows = (await call({ op: 'transcript', id: id })).rows || []; body.innerHTML = trRows.length ? trRows.map(msgHtml).join('') : '<p class="empty">Nothing saved for this person yet.</p>'; }
+  catch (e) { body.innerHTML = '<p class="empty">' + esc(e.message) + '</p>'; }
+}
 function card(r) {
   var rt = RANK[r.lead_rating] != null ? r.lead_rating : 'new';
   var tags = (r.consultation_wanted ? '<span class="tag go">Wants free consultation</span>' : '') + (r.wants_person ? '<span class="tag">Asked for a person</span>' : '');
   return '<article class="lead ' + rt + '"><div class="top"><div class="av">' + esc(ini(r.confirmed_name)) + '</div><div class="who"><h3>' + esc(r.confirmed_name || 'Name not given') + '</h3><button class="num" data-copy="+' + esc(r.wa_id) + '" title="Copy number">+' + esc(r.wa_id) + '</button></div><span class="badge ' + rt + '">' + (rt === 'hot' ? '<i></i>' : '') + rt + '</span></div>'
-    + (r.business ? '<p class="biz">' + esc(r.business) + '</p>' : '') + (r.need ? '<div class="need"><span>Need</span>' + esc(r.need) + '</div>' : '') + (r.chat_summary ? '<p class="sum">' + esc(r.chat_summary) + '</p>' : '')
+    + (r.business ? '<p class="biz">' + esc(r.business) + '</p>' : '') + (r.need ? '<div class="need"><span>Need</span>' + esc(r.need) + '</div>' : '') + (r.chat_summary ? '<p class="sum">' + sumHtml(r.chat_summary) + '</p>' : '') + '<button class="trb" data-tr="' + esc(r.id) + '" data-name="' + esc(r.confirmed_name || r.business || ('+' + r.wa_id)) + '">Full transcript</button>'
     + '<div class="foot"><div class="tags">' + tags + '</div><button class="tk' + (r.human_takeover ? ' on' : '') + '" data-id="' + esc(r.id) + '" data-on="' + (r.human_takeover ? 0 : 1) + '">' + (r.human_takeover ? 'You are replying. Tap to hand back to the receptionist' : 'I will reply myself (pause the receptionist)') + '</button><time>' + ago(r.updated_at) + '</time></div></article>';
 }
 function draw() {
@@ -104,6 +147,10 @@ q.addEventListener('input', draw);
 document.addEventListener('click', async function (e) {
   var t = e.target.closest('.tk');
   if (t) { t.disabled = true; try { await call({ op: 'takeover', id: t.dataset.id, on: t.dataset.on === '1' }); } catch (x) { alert(x.message); } return load(); }
+  var tb = e.target.closest('[data-tr]');
+  if (tb) return openTr(tb.dataset.tr, tb.dataset.name);
+  if (e.target.id === 'trx') return document.getElementById('tr').close();
+  if (e.target.id === 'trc') { navigator.clipboard.writeText(plainText(trRows)).then(function () { e.target.textContent = 'Copied'; setTimeout(function () { e.target.textContent = 'Copy all'; }, 1200); }); return; }
   var b = e.target.closest('[data-copy]');
   if (b) navigator.clipboard.writeText(b.dataset.copy).then(function () { var o = b.textContent; b.classList.add('done'); b.textContent = 'Copied'; setTimeout(function () { b.textContent = o; b.classList.remove('done'); }, 1200); });
 });
