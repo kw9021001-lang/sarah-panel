@@ -122,7 +122,7 @@ function draw() {
 async function load() { try { var j = await call({ op: 'requests' }); rows = j.rows; cfg = j; draw(); } catch (e) { if (e.message !== 'sign in') document.getElementById('list').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; } }
 function showSend(j, label) {
   var s = document.getElementById('send');
-  s.innerHTML = '<p><b>' + label + '</b>' + (j.needs_number ? ' Save Sarah&rsquo;s public number above first, so the invitation carries her link.' : ' Now send them this message:') + '</p><p class="sub" style="color:#c9f2de">' + esc(j.message || '') + '</p>'
+  s.innerHTML = '<p><b>' + label + '</b>' + (j.needs_number ? ' Save Sarah&rsquo;s public number above first, so the invitation carries her link.' : ' Now send them this message:') + '</p><p class="sub" style="color:#c9f2de;white-space:pre-line">' + esc(j.message || '') + '</p>'
     + (j.link ? '<a class="btn go" target="_blank" rel="noopener" href="' + esc(j.link) + '" style="text-decoration:none;display:inline-block">Send on WhatsApp</a>' : '') + (j.message ? '<button class="btn" id="cp">Copy message</button>' : '') + '<button class="btn" id="hide">Done</button>';
   s.className = 'show'; s.dataset.msg = j.message || ''; window.scrollTo({ top: 0, behavior: 'smooth' });
 }
