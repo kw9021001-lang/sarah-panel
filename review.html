@@ -1,0 +1,59 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Weekly review</title><link rel="stylesheet" href="gate.css"><style>
+:root{--bg:#0b1020;--ink:#e8ecf7;--mut:#8b95b3;--line:#ffffff17;--hot:#ff4d5e;--warm:#ffa23a;--cold:#5aa9ff;--go:#34d399}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:var(--bg);min-height:100vh;overflow-x:hidden}
+.bg{position:fixed;inset:0;z-index:-1;overflow:hidden}.bg i{position:absolute;border-radius:50%;filter:blur(90px);opacity:.3}
+.bg i:nth-child(1){width:460px;height:460px;background:#2563eb;top:-140px;left:-120px}.bg i:nth-child(2){width:400px;height:400px;background:#0d9488;bottom:-150px;right:-90px}
+.wrap{max-width:960px;margin:0 auto;padding:22px 16px 60px}
+h1{margin:0;font-size:24px}.sub{margin:4px 0 18px;color:var(--mut)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:0 0 18px}.stat{background:#ffffff0c;border:1px solid var(--line);border-radius:16px;padding:14px 16px}.stat b{display:block;font-size:26px}.stat span{color:var(--mut);font-size:13px}
+.btn{font:inherit;color:var(--ink);background:#ffffff12;border:1px solid var(--line);border-radius:10px;padding:8px 14px;cursor:pointer;margin-right:8px}.btn:hover{background:#ffffff1f}.btn.go{background:#0d9488;border-color:transparent}.btn:disabled{opacity:.5;cursor:wait}
+.card{background:#ffffff0c;border:1px solid var(--line);border-left:5px solid var(--mut);border-radius:16px;padding:16px;margin:0 0 12px}.card.s3{border-left-color:var(--hot)}.card.s2{border-left-color:var(--warm)}
+.row{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap}.tag{display:inline-block;font-size:12px;padding:2px 9px;border-radius:99px;background:#ffffff14;margin:0 6px 4px 0}.tag.r{background:#ff4d5e33}.tag.a{background:#ffa23a33}
+.quote{background:#00000040;border-radius:10px;padding:10px 12px;margin:10px 0;font-size:14px}.fix{background:#34d3991a;border:1px solid #34d39933;border-radius:12px;padding:10px 12px;margin-top:10px}
+small,.mut{color:var(--mut)}pre{white-space:pre-wrap;font:13px/1.45 ui-monospace,monospace;color:#cfd6ea}summary{cursor:pointer;margin-top:10px;color:var(--mut)}
+.empty{padding:30px;text-align:center;color:var(--mut)}h2{font-size:17px;margin:26px 0 10px}
+</style></head><body><div class="bg"><i></i><i></i></div><div class="wrap">
+<h1>Weekly review</h1><p class="sub">Conversations the system thinks went wrong, worst first. You approve every fix. Scans run by themselves every Monday at 8am.</p>
+<section class="stats" id="stats"></section>
+<p><button class="btn go" id="scan">Scan the last 7 days now</button><span class="mut" id="msg"></span></p>
+<h2>Waiting for you</h2><div id="list"><div class="empty">Loading&hellip;</div></div>
+<h2>Approved, waiting to be applied</h2><div id="appr"></div>
+<footer class="mut" style="margin-top:30px">Private page. Do not share.</footer></div>
+<script src="panel.js?v=5"></script><script>
+var API2 = 'https://euzchogqxwbkanafjroj.supabase.co/functions/v1/sarah-review?action=api';
+var LABEL = { customer_annoyed: 'Customer annoyed', repeated_question: 'Repeated a question', cannot_help: 'Could not help', tool_failed: 'Tool failed', long_silence: 'Long silence', hung_up_mid_task: 'Hung up mid-task', wrong_fact: 'Possible wrong fact', other: 'Other' };
+async function api(body) {
+  body.session = session();
+  var r = await fetch(API2, { method: 'POST', body: JSON.stringify(body) });
+  var j = await r.json();
+  if (r.status === 401) { localStorage.removeItem('sarah-panel'); signIn(); throw new Error('sign in'); }
+  if (!r.ok) throw new Error(j.error || 'Could not load.');
+  return j;
+}
+function card(r) {
+  var d = new Date(r.started);
+  return '<div class="card s' + r.severity + '"><div class="row"><div><span class="tag ' + (r.severity === 3 ? 'r' : r.severity === 2 ? 'a' : '') + '">' + esc(LABEL[r.category] || r.category) + '</span><span class="tag">' + esc(r.business) + '</span><span class="tag">caller ' + esc(r.who) + '</span></div><small>' + esc(d.toLocaleString('en-GB', { timeZone: 'Africa/Lagos', dateStyle: 'medium', timeStyle: 'short' })) + ' Lagos</small></div>'
+    + '<div class="quote">' + esc(r.quote) + '</div><b>Why flagged:</b> ' + esc(r.reason)
+    + '<div class="fix"><b>Suggested fix:</b> ' + esc(r.suggested_fix || 'none, just look') + '<div style="margin-top:10px"><button class="btn go" data-id="' + esc(r.id) + '" data-st="approved">Approve fix</button><button class="btn" data-id="' + esc(r.id) + '" data-st="skipped">Skip</button><button class="btn" data-id="' + esc(r.id) + '" data-st="fine">Mark as fine</button></div></div>'
+    + '<details><summary>Show full conversation</summary><pre>' + esc(r.transcript) + '</pre></details></div>';
+}
+async function load() {
+  var j = await api({ op: 'list' });
+  var open = j.rows.filter(function (r) { return r.status === 'open'; }), ap = j.rows.filter(function (r) { return r.status === 'approved'; });
+  document.getElementById('stats').innerHTML = '<div class="stat"><b>' + j.read + '</b><span>conversations read (7 days)</span></div><div class="stat"><b>' + open.length + '</b><span>waiting for you</span></div><div class="stat"><b>' + ap.length + '</b><span>approved, waiting to be applied</span></div>';
+  document.getElementById('list').innerHTML = open.length ? open.map(card).join('') : '<div class="empty">Nothing waiting. Press the scan button to check the last 7 days.</div>';
+  document.getElementById('appr').innerHTML = ap.length ? ap.map(function (r) { return '<div class="card"><b>' + esc(r.business) + ':</b> ' + esc(r.suggested_fix) + '</div>'; }).join('') : '<div class="empty">None yet.</div>';
+}
+document.addEventListener('click', async function (e) {
+  var b = e.target.closest('button[data-id]'); if (!b) return;
+  b.disabled = true;
+  try { await api({ op: 'decide', id: b.dataset.id, status: b.dataset.st }); await load(); } catch (x) { b.disabled = false; }
+});
+document.getElementById('scan').onclick = async function () {
+  var s = this, m = document.getElementById('msg'); s.disabled = true; m.textContent = ' Scanning, this takes up to a minute...';
+  try { var j = await api({ op: 'scan' }); m.textContent = ' Done: ' + j.read + ' new conversations read.'; await load(); } catch (x) { m.textContent = ' Could not scan. Try again.'; }
+  s.disabled = false;
+};
+load().catch(function () {});
+</script></body></html>
