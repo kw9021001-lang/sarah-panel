@@ -82,6 +82,23 @@ select.btn{padding:9px 10px}
 .gate{font-weight:800}.gate.on{color:var(--go)}.gate.off{color:var(--warm)}
 #send{position:sticky;top:10px;z-index:5;background:#064e3b;border:1px solid #34d39966;border-radius:16px;padding:14px 18px;margin:0 0 18px;display:none}
 #send.show{display:block}#send p{margin:0 0 10px;font-size:14px}#send .btn{margin-right:8px}
+dialog#tr{width:min(720px,94vw);max-height:88vh;border:1px solid var(--line);border-radius:18px;background:#10172c;color:var(--ink);padding:0}
+dialog#tr::backdrop{background:#000a}
+#trh{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#10172c}
+#trh h2{margin:0;font-size:16px}#trh button{font:inherit;font-size:12.5px;padding:7px 12px;border-radius:10px;border:1px solid var(--line);background:#ffffff0d;color:var(--ink);cursor:pointer}
+#trb{padding:14px 20px 24px;overflow:auto;max-height:calc(88vh - 70px)}
+.m{margin:8px 0;padding:9px 13px;border-radius:14px;font-size:13.5px;line-height:1.45;max-width:86%;white-space:pre-wrap}
+.m.in{background:#ffffff12}.m.out{background:#1c3a6b;margin-left:auto}
+.m small{display:block;color:var(--mut);font-size:11px;margin-bottom:3px}
+.cs{margin:16px 0 6px;padding:10px 13px;border:1px dashed var(--line);border-radius:12px;color:#c4cce4;font-size:13px}
+.cs b{display:block;color:var(--mut);font-size:11px;text-transform:uppercase;letter-spacing:.06em;margin-bottom:3px}
+.trk{margin:12px 0 0;display:flex;flex-wrap:wrap;gap:7px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:600;padding:5px 11px;border-radius:99px;background:#ffffff12;color:var(--mut)}
+.pill.good{background:#34d3991f;color:#6ee7b7}.pill.warn{background:#ffa23a1f;color:#ffc27a}.pill.bad{background:#ff4d5e22;color:#ff8a96}.pill.cool{background:#5aa9ff1f;color:#9ccaff}
+.dsum{background:#ffffff0a;border:1px solid var(--line);border-radius:14px;padding:11px 14px;font-size:13.5px;margin:0 0 12px;line-height:1.5}
+.dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0 0 12px}
+.dgrid div{background:#ffffff0a;border:1px solid var(--line);border-radius:12px;padding:8px 11px;font-size:13.5px}
+.dgrid span{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--mut);margin-bottom:2px}
 </style></head><body><div class="bg"><i></i><i></i><i></i></div><div class="wrap">
 <header><div class="logo">CA</div><div><h1>Demo requests</h1><p class="sub">Read, qualify, then invite. Nobody reaches Sarah until you approve.</p></div><div class="live"><b></b>Live &middot; updates every minute</div></header>
 <section class="stats" id="stats"></section>
@@ -90,14 +107,72 @@ select.btn{padding:9px 10px}
 <div class="bar" id="chips"></div>
 <div id="list"><div class="empty">Loading&hellip;</div></div>
 <footer>Private page. Do not share.</footer></div>
+<dialog id="tr"><div id="trh"><h2 id="trt">Chat and summary</h2><span><button id="trc">Copy all</button> <button id="trx">Close</button></span></div><div id="trb"></div></dialog>
 <script src="panel.js?v=5"></script><script>
-var rows = [], cfg = {}, cur = (location.hash || '#new').slice(1);
+var rows = [], track = {}, cfg = {}, cur = (location.hash || '#new').slice(1);
 var TR = { restaurant: 'Restaurant or food', salon: 'Salon, barber or spa', clinic: 'Clinic or healthcare', hotel: 'Hotel or guest house', real_estate: 'Real estate', retail: 'Shop or online seller', school: 'School or training', professional: 'Law, accounting or consulting', auto: 'Auto or mechanic', other: 'Something else' };
 var VOL = { upto300: 'Up to 300 (Starter)', '301to1000': '301 to 1,000 (Growth)', over1000: 'More than 1,000 (Pro)', under100: 'Under 100', '100to500': '100 to 500 (old form)', over500: 'Over 500 (old form)' };
 var STAT = { requested: 'New', asked: 'Asked more', approved: 'Approved', chatting: 'Chatting', consult_booked: 'Consultation booked', consult_done: 'Consultation done', sample_demo: 'Industry demo', won: 'Won', lost: 'Lost', declined: 'Declined' };
 var GROUPS = [['new', 'New', ['requested', 'asked']], ['live', 'Invited', ['approved', 'chatting']], ['consult', 'Consultation', ['consult_booked', 'consult_done', 'sample_demo']], ['closed', 'Won / lost', ['won', 'lost']], ['declined', 'Declined', ['declined']], ['all', 'All', null]];
 function ago(t) { var s = (Date.now() - new Date(t).getTime()) / 1000; if (isNaN(s)) return ''; if (s < 60) return 'just now'; var m = Math.floor(s / 60); if (m < 60) return m + ' min ago'; var h = Math.floor(m / 60); if (h < 24) return h + ' h ago'; return Math.floor(h / 24) + ' d ago'; }
 function inGroup(r, g) { var x = GROUPS.filter(function (k) { return k[0] === g; })[0]; return !x[2] || x[2].indexOf(r.status) >= 0; }
+
+function when(t) { try { return new Date(t).toLocaleString('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
+function msgHtml(m) {
+  var b = String(m.body || ''), call = m.channel === 'call' || /^\[Earlier phone call with Sarah\]/.test(b);
+  if (!call) return '<div class="m ' + (m.direction === 'in' ? 'in' : 'out') + '"><small>' + (m.direction === 'in' ? 'Customer' : 'Sarah') + ' &middot; chat &middot; ' + when(m.created_at) + '</small>' + esc(b) + '</div>';
+  b = b.replace(/^\[Earlier phone call with Sarah\]\s*/, '');
+  var i = b.search(/\sSarah: /), sum = i > -1 ? b.slice(0, i) : b, rest = i > -1 ? b.slice(i + 1) : '';
+  var out = '<div class="cs"><b>Phone call &middot; ' + when(m.created_at) + '</b>' + esc(sum.replace(/^Summary:\s*/, '')) + '</div>';
+  rest.split(/\s(?=(?:Sarah|Caller): )/).forEach(function (turn) {
+    var mm = /^(Sarah|Caller): ([\s\S]*)$/.exec(turn); if (!mm) return;
+    out += '<div class="m ' + (mm[1] === 'Sarah' ? 'out' : 'in') + '"><small>' + (mm[1] === 'Sarah' ? 'Sarah' : 'Customer') + ' &middot; call</small>' + esc(mm[2]) + '</div>';
+  });
+  return out;
+}
+// What happened to the invitation, and what the person did with Sarah afterwards.
+function trackHtml(t) {
+  if (!t) return '';
+  var p = [], v = t.invite, e = t.engage || {};
+  if (!v) p.push('<span class="pill warn">No automatic invite on record</span>');
+  else {
+    var kind = v.mode === 'template' ? 'Template' : 'Normal message';
+    if (v.status === 'failed') p.push('<span class="pill bad">Not delivered: ' + esc(v.error || 'WhatsApp refused it') + '</span>');
+    else if (v.status === 'read') p.push('<span class="pill good">&#10003;&#10003; Read ' + esc(ago(v.read_at)) + '</span>');
+    else if (v.status === 'delivered') p.push('<span class="pill good">&#10003;&#10003; Delivered ' + esc(ago(v.delivered_at)) + '</span>');
+    else if (v.status === 'sent') p.push('<span class="pill cool">&#10003; Sent, not delivered yet</span>');
+    else p.push('<span class="pill cool">Accepted by WhatsApp, no report yet</span>');
+    p.push('<span class="pill">' + kind + (v.tries > 1 ? ' &middot; sent ' + v.tries + ' times' : '') + '</span>');
+  }
+  var lv = { none: ['warn', 'No reply yet'], replied: ['cool', 'Replied'], engaged: ['good', 'Engaged in chat'], called: ['good', 'Called Sarah'] }[e.level] || ['', ''];
+  if (v || e.level !== 'none') p.push('<span class="pill ' + lv[0] + '">' + lv[1] + '</span>');
+  if (e.tapped) p.push('<span class="pill good">Tapped Start my demo</span>');
+  if (e.chat_in) p.push('<span class="pill">' + e.chat_in + ' message' + (e.chat_in > 1 ? 's' : '') + ' from them</span>');
+  if (e.call_lines) p.push('<span class="pill">Phone call</span>');
+  if (e.first_reply_min !== null && e.first_reply_min !== undefined) p.push('<span class="pill">First reply after ' + (e.first_reply_min < 60 ? e.first_reply_min + ' min' : Math.round(e.first_reply_min / 6) / 10 + ' h') + '</span>');
+  return '<div class="trk">' + p.join('') + '</div>';
+}
+var detRows = [], detName = '';
+async function openDetail(id) {
+  var d = document.getElementById('tr'), body = document.getElementById('trb');
+  document.getElementById('trt').textContent = 'Chat and summary'; body.innerHTML = '<p class="sub">Loading...</p>'; if (!d.open) d.showModal();
+  try {
+    var j = await call({ op: 'request_detail', id: id });
+    if (j.error) { body.innerHTML = '<p class="sub">' + esc(j.error) + '</p>'; return; }
+    detRows = j.transcript || []; detName = j.request.name;
+    document.getElementById('trt').textContent = j.request.name + ' (' + j.request.business + ')';
+    var t = j.track || {}, e = t.engage || {}, h = '';
+    h += '<div class="dgrid"><div><span>Invitation</span>' + esc(t.invite ? ({ accepted: 'Accepted by WhatsApp', sent: 'Sent', delivered: 'Delivered', read: 'Read', failed: 'Failed' }[t.invite.status] || t.invite.status) : 'None on record') + '</div>'
+      + '<div><span>Sent as</span>' + esc(t.invite ? (t.invite.mode === 'template' ? 'Template' : 'Normal message') : '-') + '</div>'
+      + '<div><span>Messages from them</span>' + (e.chat_in || 0) + '</div><div><span>Phone calls</span>' + (e.call_lines || 0) + '</div>'
+      + '<div><span>First reply</span>' + (e.first_reply_min === null || e.first_reply_min === undefined ? 'None' : e.first_reply_min + ' min after invite') + '</div><div><span>Last activity</span>' + (e.last_at ? esc(when(e.last_at)) : 'None') + '</div></div>';
+    if (j.invites && j.invites.length) h += '<div class="dsum"><b>Invitation history</b><br>' + j.invites.map(function (i) { return esc(when(i.accepted_at)) + ': ' + (i.mode === 'template' ? 'template' : 'normal message') + ', ' + esc(i.status) + (i.status === 'failed' ? ' (' + esc(i.error_text || '') + ')' : ''); }).join('<br>') + '</div>';
+    h += '<div class="dsum"><b>Summary' + (j.rating ? ' &middot; ' + esc(j.rating) : '') + '</b><br>' + (j.summary ? esc(j.summary) : 'No summary yet. It appears once they have chatted or called.') + '</div>';
+    h += j.transcript.length ? j.transcript.map(msgHtml).join('') : '<p class="sub">No chat or call with Sarah yet.</p>';
+    body.innerHTML = h;
+  } catch (x) { body.innerHTML = '<p class="sub">' + esc(x.message) + '</p>'; }
+}
+function plainDet() { return detRows.map(function (m) { return (m.channel === 'call' ? 'CALL' : m.direction === 'in' ? 'CUSTOMER' : 'SARAH') + ' (' + when(m.created_at) + '): ' + String(m.body || ''); }).join('\n\n'); }
 function card(r) {
   var acts = '';
   if (r.status === 'requested' || r.status === 'asked') acts = '<button class="btn go" data-a="approve" data-id="' + r.id + '">Approve</button><button class="btn" data-a="ask" data-id="' + r.id + '">Ask more</button><button class="btn no" data-a="decline" data-id="' + r.id + '">Decline</button>';
@@ -107,7 +182,7 @@ function card(r) {
     + '<p class="biz">' + esc(r.business) + '<span class="st">' + esc(STAT[r.status] || r.status) + '</span></p>'
     + '<div class="facts"><div><span>Trade</span>' + esc(TR[r.trade] || r.trade) + '</div><div><span>Customers a month</span>' + esc(VOL[r.volume] || r.volume) + '</div><div><span>Decides?</span>' + (r.decider === 'yes' ? 'Yes' : 'No, reports to someone') + '</div><div><span>Requested</span>' + esc(ago(r.created_at)) + '</div></div>'
     + '<p class="why">Why ' + esc(r.score) + ': ' + esc(r.score_reason || '') + '</p>' + (r.note ? '<p class="why">Note: ' + esc(r.note) + '</p>' : '')
-    + '<div class="acts">' + acts + '</div></article>';
+    + trackHtml(track[r.wa_id]) + '<div class="acts">' + acts + (r.status !== 'requested' && r.status !== 'declined' ? '<button class="btn" data-det="' + r.id + '">Chat and summary</button>' : '') + '</div></article>';
 }
 function draw() {
   var c = function (g) { return rows.filter(function (r) { return inGroup(r, g); }).length; };
@@ -119,7 +194,7 @@ function draw() {
   var list = rows.filter(function (r) { return inGroup(r, cur); });
   document.getElementById('list').innerHTML = list.length ? '<div class="grid">' + list.map(card).join('') + '</div>' : '<div class="empty">Nothing here yet.</div>';
 }
-async function load() { try { var j = await call({ op: 'requests' }); rows = j.rows; cfg = j; draw(); } catch (e) { if (e.message !== 'sign in') document.getElementById('list').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; } }
+async function load() { try { var j = await call({ op: 'requests' }); rows = j.rows; track = j.track || {}; cfg = j; draw(); } catch (e) { if (e.message !== 'sign in') document.getElementById('list').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; } }
 function showSend(j, label) {
   var s = document.getElementById('send');
   if (j.sent && j.sent.ok) { s.innerHTML = '<p><b>' + label + '</b> The invitation was sent automatically (' + (String(j.sent.mode).indexOf('template') === 0 ? 'approved template, they had not messaged in 24 hours' : 'normal message, they had messaged in the last 24 hours') + ').</p>'; s.className = 'show'; s.dataset.msg = ''; window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
@@ -129,6 +204,9 @@ function showSend(j, label) {
   s.className = 'show'; s.dataset.msg = j.message || ''; window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 document.addEventListener('click', async function (e) {
+  var dt = e.target.closest('[data-det]'); if (dt) return openDetail(dt.dataset.det);
+  if (e.target.id === 'trx') return document.getElementById('tr').close();
+  if (e.target.id === 'trc') { try { await navigator.clipboard.writeText(plainDet()); e.target.textContent = 'Copied'; } catch (x) { alert('Could not copy'); } return; }
   var ch = e.target.closest('[data-f]'); if (ch) { cur = ch.dataset.f; history.replaceState(null, '', '#' + cur); return draw(); }
   var a = e.target.closest('[data-a]');
   if (a) {
