@@ -99,6 +99,36 @@ dialog#tr::backdrop{background:#000a}
 .dgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0 0 12px}
 .dgrid div{background:#ffffff0a;border:1px solid var(--line);border-radius:12px;padding:8px 11px;font-size:13.5px}
 .dgrid span{display:block;font-size:10.5px;text-transform:uppercase;letter-spacing:.1em;color:var(--mut);margin-bottom:2px}
+
+.grid{grid-template-columns:repeat(auto-fill,minmax(400px,1fr))!important;gap:20px!important;align-items:start}
+@media(max-width:480px){.grid{grid-template-columns:1fr!important}}
+.lead2{position:relative;background:#ffffff0c;border:1px solid var(--line);border-radius:22px;padding:22px;backdrop-filter:blur(14px);display:flex;flex-direction:column;gap:14px}
+.lead2.hot{border-color:#ff4d5e44}
+.hd{display:flex;align-items:center;gap:13px}
+.hd .id{flex:1;min-width:0}.hd h3{margin:0;font-size:18px}.hd .id p{margin:3px 0 0;color:var(--mut);font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stt{flex:none;font-size:12px;font-weight:700;padding:5px 12px;border-radius:99px;background:#5aa9ff26;color:#8cc0ff}
+.meta{margin:0;color:var(--mut);font-size:13.5px}
+.blk{border-top:1px solid var(--line);padding-top:13px}
+.blk h4{margin:0 0 8px;font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--mut);font-weight:700}
+.steps{display:flex;gap:6px;margin:0 0 8px}
+.steps .s{flex:1;font-size:12.5px;color:#6b7694;text-align:center;padding-top:14px;position:relative}
+.steps .s i{position:absolute;top:0;left:0;right:0;height:5px;border-radius:9px;background:#ffffff1c}
+.steps .s.on{color:#6ee7b7;font-weight:650}.steps .s.on i{background:#34d399}
+.steps.bad .s i{background:#ff4d5e55}.steps.bad .s{color:#ff8a96}
+.muted,.good,.err{margin:0;font-size:13.5px;line-height:1.5}.muted{color:var(--mut)}.good{color:#6ee7b7;font-weight:600}.err{color:#ff8a96;font-weight:600}
+.blk .good{margin-top:6px}
+.chips2{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.chip2{font-size:13px;font-weight:650;padding:5px 12px;border-radius:99px;background:#a78bfa24;color:#c8b6ff}
+.s2{margin-top:10px;background:#ffffff09;border:1px solid var(--line);border-radius:16px;padding:14px}.s2[hidden]{display:none}
+.s2h{margin:0 0 10px;font-size:14px}
+.picks{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.pick{display:flex;gap:9px;align-items:center;background:#ffffff0c;border:1px solid var(--line);border-radius:12px;padding:9px 11px;cursor:pointer;font-size:14px}
+.pick input{width:18px;height:18px;accent-color:#34d399}.pick small{display:block;color:var(--mut);font-size:11.5px}
+.acts2{display:flex;gap:8px;margin-top:12px}
+.dt summary{cursor:pointer;color:var(--mut);font-size:13px}.dt p{margin:8px 0 0;font-size:13.5px;color:#c4cce4}
+.lead2 .acts{margin-top:2px;border-top:1px solid var(--line);padding-top:14px;align-items:center}
+.more{position:relative;margin-left:auto}.more summary{list-style:none;cursor:pointer}.more summary::-webkit-details-marker{display:none}
+.more .menu{position:absolute;right:0;bottom:calc(100% + 8px);z-index:5;min-width:230px;display:flex;flex-direction:column;gap:6px;background:#141b33;border:1px solid var(--line);border-radius:14px;padding:10px;box-shadow:0 18px 50px #000a}
+.more .menu .btn{text-align:left;width:100%}
 </style></head><body><div class="bg"><i></i><i></i><i></i></div><div class="wrap">
 <header><div class="logo">CA</div><div><h1>Demo requests</h1><p class="sub">Read, qualify, then invite. Nobody reaches Sarah until you approve.</p></div><div class="live"><b></b>Live &middot; updates every minute</div></header>
 <section class="stats" id="stats"></section>
@@ -173,16 +203,56 @@ async function openDetail(id) {
   } catch (x) { body.innerHTML = '<p class="sub">' + esc(x.message) + '</p>'; }
 }
 function plainDet() { return detRows.map(function (m) { return (m.channel === 'call' ? 'CALL' : m.direction === 'in' ? 'CUSTOMER' : 'SARAH') + ' (' + when(m.created_at) + '): ' + String(m.body || ''); }).join('\n\n'); }
+var RECEP = [['restaurant', 'Restaurant', 'Mariam'], ['salon', 'Salon', 'Audrey'], ['realestate', 'Real estate', 'John'], ['events', 'Event centre', 'Chelsea'], ['spa', 'Spa', 'Paige'], ['hotel', 'Hotel', 'Hailey']];
+var TRADE_KEY = { restaurant: 'restaurant', salon: 'salon', hotel: 'hotel', real_estate: 'realestate' };
+function recepName(k) { var x = RECEP.filter(function (q) { return q[0] === k; })[0]; return x ? x[1] : k; }
+// Four steps: Sent, Delivered, Read, Replied. A reply proves the earlier steps even if read receipts are off.
+function stepper(t) {
+  var v = t && t.invite, e = (t && t.engage) || {}, rank = { accepted: 1, sent: 1, delivered: 2, read: 3 };
+  if (!v) return '<p class="muted">No automatic invite on record (sent by hand, or before tracking began).</p>';
+  var n = e.level && e.level !== 'none' ? 4 : (rank[v.status] || 0), bad = v.status === 'failed';
+  var names = ['Sent', 'Delivered', 'Read', 'Replied'];
+  var html = '<div class="steps' + (bad ? ' bad' : '') + '">' + names.map(function (nm, k) { return '<span class="s' + (!bad && k < n ? ' on' : '') + '"><i></i>' + nm + '</span>'; }).join('') + '</div>';
+  var line = bad ? 'Not delivered: ' + esc(v.error || 'WhatsApp refused it') : (v.mode === 'template' ? 'Approved template' : 'Normal message') + (v.tries > 1 ? ', sent ' + v.tries + ' times' : '') + (v.read_at ? ', read ' + esc(ago(v.read_at)) : v.delivered_at ? ', delivered ' + esc(ago(v.delivered_at)) : ', waiting for WhatsApp to confirm');
+  return html + '<p class="' + (bad ? 'err' : 'muted') + '">' + line + '</p>';
+}
+function activity(t) {
+  var e = (t && t.engage) || {}, bits = [];
+  if (!t || !t.invite) return '';
+  if (e.level === 'none') return '<p class="muted">No reply yet.</p>';
+  bits.push(e.level === 'called' ? 'Called Sarah' : e.level === 'engaged' ? 'Chatting with Sarah' : 'Replied');
+  if (e.tapped) bits.push('tapped Start my demo');
+  if (e.chat_in) bits.push(e.chat_in + ' message' + (e.chat_in > 1 ? 's' : ''));
+  if (e.call_lines) bits.push('phoned');
+  if (e.first_reply_min !== null && e.first_reply_min !== undefined) bits.push('first reply after ' + (e.first_reply_min < 60 ? e.first_reply_min + ' min' : Math.round(e.first_reply_min / 6) / 10 + ' h'));
+  return '<p class="good">' + esc(bits.join(' · ')) + '</p>';
+}
+function s2Block(r) {
+  var d = (cfg.demo || {})[r.wa_id], on = d && d.active && d.trades && d.trades.length, tr = (track[r.wa_id] || {}).receptionist;
+  var want = TRADE_KEY[r.trade] || '';
+  var chips = on ? d.trades.map(function (k) { return '<span class="chip2">' + esc(k === 'all' ? 'All receptionists' : recepName(k)) + '</span>'; }).join('') : '';
+  var sent = tr ? ' <span class="muted">' + (tr.status === 'failed' ? 'invite failed: ' + esc(tr.error || '') : tr.status === 'read' ? 'invite read' : tr.status === 'delivered' ? 'invite delivered' : 'invite sent') + '</span>' : '';
+  var boxes = RECEP.map(function (q) { var ticked = on ? d.trades.indexOf(q[0]) >= 0 : q[0] === want; return '<label class="pick"><input type="checkbox" value="' + q[0] + '"' + (ticked ? ' checked' : '') + '><span>' + q[1] + '<small>' + q[2] + (q[0] === want ? ' &middot; what they asked for' : '') + '</small></span></label>'; }).join('');
+  var note = want ? '' : '<p class="muted">They said &ldquo;' + esc(TR[r.trade] || r.trade) + '&rdquo;, which we have no receptionist for yet. Pick any to let them try one.</p>';
+  return '<div class="blk"><h4>Receptionist demos</h4>' + (on ? '<div class="chips2">' + chips + sent + '</div>' : '<p class="muted">Not approved for a receptionist demo yet.</p>')
+    + '<div class="s2" id="s2-' + r.id + '" hidden><p class="s2h"><b>' + esc(r.name) + '</b> &mdash; approved for:</p><div class="picks">' + boxes + '</div>' + note
+    + '<div class="acts2"><button class="btn go" data-s2send="' + r.id + '">' + (on ? 'Update and send' : 'Approve and send') + '</button><button class="btn" data-s2="' + r.id + '">Cancel</button></div></div></div>';
+}
 function card(r) {
-  var acts = '';
-  if (r.status === 'requested' || r.status === 'asked') acts = '<button class="btn go" data-a="approve" data-id="' + r.id + '">Approve</button><button class="btn" data-a="ask" data-id="' + r.id + '">Ask more</button><button class="btn no" data-a="decline" data-id="' + r.id + '">Decline</button>';
-  else if (r.status === 'declined') acts = '<button class="btn" data-a="approve" data-id="' + r.id + '">Approve after all</button>';
-  else acts = '<button class="btn" data-a="approve" data-id="' + r.id + '">Renew / resend invite</button><button class="btn" data-a="sample" data-id="' + r.id + '">Give industry demo</button><select class="btn" data-mv="' + r.id + '"><option value="">Move to...</option><option value="consult_booked">Consultation booked</option><option value="consult_done">Consultation done</option><option value="won">Won</option><option value="lost">Lost</option></select>';
-  return '<article class="lead"><div class="top"><div class="av">' + esc(String(r.name || '#').trim().slice(0, 1).toUpperCase()) + '</div><div class="who"><h3>' + esc(r.name) + '</h3><span class="num">+' + esc(r.wa_id) + '</span></div><span class="sc ' + esc(r.score) + '">' + esc(r.score) + '</span></div>'
-    + '<p class="biz">' + esc(r.business) + '<span class="st">' + esc(STAT[r.status] || r.status) + '</span></p>'
-    + '<div class="facts"><div><span>Trade</span>' + esc(TR[r.trade] || r.trade) + '</div><div><span>Customers a month</span>' + esc(VOL[r.volume] || r.volume) + '</div><div><span>Decides?</span>' + (r.decider === 'yes' ? 'Yes' : 'No, reports to someone') + '</div><div><span>Requested</span>' + esc(ago(r.created_at)) + '</div></div>'
-    + '<p class="why">Why ' + esc(r.score) + ': ' + esc(r.score_reason || '') + '</p>' + (r.note ? '<p class="why">Note: ' + esc(r.note) + '</p>' : '')
-    + trackHtml(track[r.wa_id]) + '<div class="acts">' + acts + (r.status !== 'requested' && r.status !== 'declined' ? '<button class="btn" data-det="' + r.id + '">Chat and summary</button>' : '') + '</div></article>';
+  var t = track[r.wa_id], isNew = r.status === 'requested' || r.status === 'asked', declined = r.status === 'declined';
+  var d = (cfg.demo || {})[r.wa_id], on = d && d.active && d.trades && d.trades.length;
+  var primary = isNew ? '<button class="btn go" data-a="approve" data-id="' + r.id + '">Approve</button><button class="btn" data-a="ask" data-id="' + r.id + '">Ask more</button><button class="btn no" data-a="decline" data-id="' + r.id + '">Decline</button>'
+    : declined ? '<button class="btn" data-a="approve" data-id="' + r.id + '">Approve after all</button>'
+    : '<button class="btn go" data-s2="' + r.id + '">' + (on ? 'Change receptionist demos' : 'Approve for receptionist demo') + '</button><button class="btn" data-det="' + r.id + '">Chat and summary</button>';
+  var more = '<details class="more"><summary class="btn">More</summary><div class="menu">'
+    + (!isNew && !declined ? '<button class="btn" data-a="approve" data-id="' + r.id + '">Resend first invite</button><select class="btn" data-mv="' + r.id + '"><option value="">Move to...</option><option value="consult_booked">Consultation booked</option><option value="consult_done">Consultation done</option><option value="won">Won</option><option value="lost">Lost</option></select>' : '')
+    + '<button class="btn" data-wipe="' + esc(r.wa_id) + '" data-mode="reset" data-name="' + esc(r.name) + '">Reset chat and memory</button><button class="btn no" data-wipe="' + esc(r.wa_id) + '" data-mode="delete" data-name="' + esc(r.name) + '">Delete person and all data</button></div></details>';
+  var meta = esc(TR[r.trade] || r.trade) + ' &middot; ' + esc(VOL[r.volume] || r.volume) + ' &middot; ' + esc(ago(r.created_at));
+  return '<article class="lead2 ' + esc(r.score) + '"><div class="hd"><div class="av">' + esc(String(r.name || '#').trim().slice(0, 1).toUpperCase()) + '</div><div class="id"><h3>' + esc(r.name) + '</h3><p>' + esc(r.business) + ' &middot; <span class="num">+' + esc(r.wa_id) + '</span></p></div><span class="stt">' + esc(STAT[r.status] || r.status) + '</span></div>'
+    + '<p class="meta">' + meta + ' <span class="sc ' + esc(r.score) + '">' + esc(r.score) + '</span></p>'
+    + (isNew || declined ? '' : '<div class="blk"><h4>First invitation</h4>' + stepper(t) + activity(t) + '</div>' + s2Block(r))
+    + '<details class="dt"><summary>Why ' + esc(r.score) + '</summary><p>' + esc(r.score_reason || '') + '</p><p>Decides the purchase: ' + (r.decider === 'yes' ? 'Yes' : 'No, reports to someone') + '</p>' + (r.note ? '<p>Note: ' + esc(r.note) + '</p>' : '') + '</details>'
+    + '<div class="acts">' + primary + more + '</div></article>';
 }
 function draw() {
   var c = function (g) { return rows.filter(function (r) { return inGroup(r, g); }).length; };
@@ -205,6 +275,23 @@ function showSend(j, label) {
 }
 document.addEventListener('click', async function (e) {
   var dt = e.target.closest('[data-det]'); if (dt) return openDetail(dt.dataset.det);
+  var s2 = e.target.closest('[data-s2]'); if (s2) { var pn = document.getElementById('s2-' + s2.dataset.s2); if (pn) pn.hidden = !pn.hidden; return; }
+  var ss = e.target.closest('[data-s2send]');
+  if (ss) {
+    var pn2 = document.getElementById('s2-' + ss.dataset.s2send), picks = [].slice.call(pn2.querySelectorAll('input:checked')).map(function (x) { return x.value; });
+    if (!picks.length) return alert('Tick at least one receptionist.');
+    ss.disabled = true; ss.textContent = 'Sending...';
+    try { var rj = await call({ op: 'request_decide', id: ss.dataset.s2send, action: 'receptionist', trades: picks }); if (rj.error) alert(rj.error); else showSend(rj, 'Approved for ' + picks.map(recepName).join(', ') + ' (14 days).'); } catch (x) { alert(x.message); }
+    return load();
+  }
+  var wp = e.target.closest('[data-wipe]');
+  if (wp) {
+    var del = wp.dataset.mode === 'delete';
+    if (!confirm(del ? 'DELETE ' + wp.dataset.name + ' completely?\n\nThis removes their request, their access and every chat, call note, memory and demo order. It cannot be undone.' : 'Reset ' + wp.dataset.name + '?\n\nThis erases every chat, call note, memory and demo order for this number. They stay approved, and the next time they message, Sarah starts from the very beginning. It cannot be undone.')) return;
+    wp.disabled = true;
+    try { var wj = await call({ op: 'person_wipe', wa_id: wp.dataset.wipe, mode: wp.dataset.mode, confirm: true }); alert(wj.ok ? (del ? 'Deleted.' : 'Reset. They will start from the beginning.') : (wj.error || 'Something went wrong')); } catch (x) { alert(x.message); }
+    return load();
+  }
   if (e.target.id === 'trx') return document.getElementById('tr').close();
   if (e.target.id === 'trc') { try { await navigator.clipboard.writeText(plainDet()); e.target.textContent = 'Copied'; } catch (x) { alert('Could not copy'); } return; }
   var ch = e.target.closest('[data-f]'); if (ch) { cur = ch.dataset.f; history.replaceState(null, '', '#' + cur); return draw(); }
@@ -224,5 +311,5 @@ document.addEventListener('click', async function (e) {
   if (e.target.id === 'hide') document.getElementById('send').className = '';
 });
 document.addEventListener('change', async function (e) { var m = e.target.closest('[data-mv]'); if (m && m.value) { try { await call({ op: 'request_decide', id: m.dataset.mv, action: m.value }); } catch (x) { alert(x.message); } load(); } });
-if (!session()) signIn(); else { load(); setInterval(function () { if (!document.hidden) load(); }, 60000); }
+if (!session()) signIn(); else { load(); setInterval(function () { if (!document.hidden && !document.querySelector('.s2:not([hidden]), .more[open]')) load(); }, 60000); }
 </script></body></html>
