@@ -27,7 +27,7 @@ function signIn() {
 
 // One menu bar for every dashboard page (22 Dec 2026). Add a new page by adding one line to PAGES.
 var MENU_GROUPS = [
-  ['People', [['requests.html', 'Demo requests'], ['index.html', 'Conversations (leads)'], ['access.html', 'Access list']]],
+  ['People', [['requests.html', 'Demo requests'], ['index.html', 'Conversations (leads)'], ['access.html', 'Access list'], ['clear.html', 'Clear memory']]],
   ['Samples', [['kitchen.html', 'Restaurant kitchen']]],
   ['Quality', [['review.html', 'Weekly review']]]
 ];

@@ -1,0 +1,105 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Clear memory</title><link rel="stylesheet" href="gate.css"><style>
+:root{--bg:#0b1020;--ink:#e8ecf7;--mut:#8b95b3;--line:#ffffff17;--hot:#ff4d5e;--go:#34d399}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:var(--bg);min-height:100vh;overflow-x:hidden}
+.bg{position:fixed;inset:0;z-index:-1;overflow:hidden}
+.bg i{position:absolute;border-radius:50%;filter:blur(90px);opacity:.3}
+.bg i:nth-child(1){width:460px;height:460px;background:#2563eb;top:-140px;left:-120px}
+.bg i:nth-child(2){width:400px;height:400px;background:#e11d48;bottom:-150px;right:-90px;opacity:.2}
+.wrap{max-width:720px;margin:0 auto;padding:30px 22px 80px}
+h1{margin:0 0 6px;font-size:26px;letter-spacing:-.01em}
+.sub{margin:0 0 26px;color:var(--mut)}
+.card{background:#ffffff0c;border:1px solid var(--line);border-radius:22px;padding:24px;margin-bottom:18px;backdrop-filter:blur(14px)}
+label{display:block;font-size:12px;letter-spacing:.1em;text-transform:uppercase;color:var(--mut);margin-bottom:8px}
+#num{width:100%;font:inherit;font-size:19px;color:var(--ink);background:#ffffff0c;border:1px solid var(--line);padding:14px 18px;border-radius:14px;outline:none}
+#num:focus{border-color:#3b82f6;box-shadow:0 0 0 4px #3b82f633}
+.hint{margin:8px 0 0;color:var(--mut);font-size:13px}
+.row{display:flex;gap:12px;flex-wrap:wrap;margin-top:20px}
+.btn{font:inherit;font-weight:650;font-size:16px;color:#fff;border:0;border-radius:14px;padding:14px 24px;cursor:pointer;transition:transform .2s,box-shadow .2s,opacity .2s}
+.btn:hover{transform:translateY(-2px)}.btn:active{transform:translateY(0) scale(.98)}
+.btn.clear{background:linear-gradient(135deg,#e11d48,#f97316);box-shadow:0 8px 26px #e11d4844}
+.btn.sure{background:#b91c1c;box-shadow:0 0 0 4px #ef444455}
+.btn.ghost{background:#ffffff14;color:#c4cce4}
+.btn[disabled]{opacity:.5;pointer-events:none}
+.lists{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+@media(max-width:600px){.lists{grid-template-columns:1fr}}
+.lists h3{margin:0 0 10px;font-size:14px;letter-spacing:.06em;text-transform:uppercase}
+.lists ul{margin:0;padding-left:18px;color:#c4cce4;font-size:14px}
+.lists li{margin:5px 0}
+.gone h3{color:#ff8a95}.kept h3{color:#6ee7b7}
+#out{display:none;border-color:#34d39955}
+#out.bad{border-color:#ff4d5e66}
+#out h2{margin:0 0 8px;font-size:20px}
+#out p{margin:6px 0;color:#c4cce4}
+</style></head><body>
+<div class="bg"><i></i><i></i></div>
+<div class="wrap">
+<h1>Clear memory</h1>
+<p class="sub">Wipe everything Sarah remembers about one phone number, so the next chat or call starts from the very beginning.</p>
+
+<div class="card">
+<label for="num">Phone number</label>
+<input id="num" type="tel" inputmode="tel" autocomplete="off" placeholder="0805 000 0000 or +234 805 000 0000">
+<p class="hint" id="hint">Type it the way you normally would. I remember it on this device for next time.</p>
+<div class="row"><button class="btn clear" id="go">Clear memory</button><button class="btn ghost" id="no" hidden>Cancel</button></div>
+</div>
+
+<div class="card lists">
+<div class="gone"><h3>Cleared</h3><ul>
+<li>Every chat and call note with Sarah</li>
+<li>What the Closer and the receptionists remember</li>
+<li>Demo orders, bookings and any half-finished demo</li>
+<li>The chat summary and lead rating</li></ul></div>
+<div class="kept"><h3>Kept</h3><ul>
+<li>Their approval and demo access</li>
+<li>Their demo request, if they made one</li>
+<li>The team list and team alerts</li>
+<li>Everything about other numbers</li></ul></div>
+</div>
+
+<div class="card" id="out"></div>
+</div>
+
+<script src="panel.js?v=6"></script>
+<script>
+(function () {
+  var $ = function (i) { return document.getElementById(i); };
+  var KEY = 'sarah-clear-number', armed = false;
+  function normalise(raw) {
+    var t = String(raw || '').trim(), d = t.replace(/\D/g, '');
+    if (!d) return '';
+    if (t.charAt(0) === '+') return d;
+    if (d.indexOf('00') === 0) return d.slice(2);
+    if (/^0\d{10}$/.test(d)) return '234' + d.slice(1);
+    if (/^[789]\d{9}$/.test(d)) return '234' + d;
+    return d;
+  }
+  function pretty(n) { return n.indexOf('234') === 0 ? '+234 ' + n.slice(3, 6) + ' ' + n.slice(6, 9) + ' ' + n.slice(9) : '+' + n; }
+  var saved = localStorage.getItem(KEY); if (saved) $('num').value = saved;
+  if (!session()) signIn();
+  function reset() { armed = false; $('go').textContent = 'Clear memory'; $('go').className = 'btn clear'; $('no').hidden = true; }
+  $('num').addEventListener('input', reset);
+  $('no').onclick = function () { reset(); $('hint').textContent = 'Cancelled. Nothing was cleared.'; };
+  function show(ok, title, lines) {
+    var o = $('out'); o.style.display = 'block'; o.className = 'card' + (ok ? '' : ' bad');
+    o.innerHTML = '<h2>' + esc(title) + '</h2>' + lines.map(function (l) { return '<p>' + esc(l) + '</p>'; }).join('');
+    o.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+  $('go').onclick = async function () {
+    var n = normalise($('num').value);
+    if (!/^[1-9]\d{7,14}$/.test(n)) { $('hint').textContent = 'That does not look like a full phone number. Include the country code or start with 0.'; return; }
+    if (!armed) {
+      armed = true; $('go').textContent = 'Yes, clear ' + pretty(n); $('go').className = 'btn sure'; $('no').hidden = false;
+      $('hint').textContent = 'This cannot be undone. Press the red button to confirm.'; return;
+    }
+    $('go').disabled = true; $('go').textContent = 'Clearing...';
+    try {
+      var j = await call({ op: 'person_wipe', wa_id: n, mode: 'reset', confirm: true });
+      localStorage.setItem(KEY, $('num').value.trim());
+      if (j.ok) show(true, 'Done. ' + pretty(n) + ' starts from the beginning.', ['The next chat or call with Sarah will be like the first time ever.', 'Approval and demo access were not touched.']);
+      else show(false, 'Mostly cleared, but something was left', [j.error || 'Some data could not be cleared.', 'Press Clear memory again to retry.']);
+    } catch (e) { show(false, 'Could not clear it', [e.message || 'Something went wrong.']); }
+    $('go').disabled = false; reset(); $('hint').textContent = 'Type it the way you normally would. I remember it on this device for next time.';
+  };
+})();
+</script></body></html>
