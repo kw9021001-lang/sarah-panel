@@ -139,7 +139,7 @@ function draw() {
   var leads = sorted.filter(isLead).filter(match), fresh = sorted.filter(function (r) { return !isLead(r); }).filter(match);
   document.getElementById('list').innerHTML = !rows.length ? '<div class="empty">No chats yet. New leads will appear here by themselves.</div>'
     : (leads.length ? '<div class="grid">' + leads.map(card).join('') + '</div>' : (fresh.length ? '' : '<div class="empty">No leads match that.</div>'))
-    + (fresh.length ? '<details><summary>' + fresh.length + ' chats with no details yet</summary><ul class="mini">' + fresh.map(function (r) { return '<li><span>+' + esc(r.wa_id) + '</span><time>' + ago(r.updated_at) + '</time></li>'; }).join('') + '</ul></details>' : '');
+    + (fresh.length ? '<details><summary>' + fresh.length + ' chats with no details yet</summary><ul class="mini">' + fresh.map(function (r) { return '<li><span>+' + esc(r.wa_id) + '</span><time>' + ago(r.updated_at) + '</time><button class="trb" data-del="' + esc(r.wa_id) + '" data-name="+' + esc(r.wa_id) + '" style="color:#ff6b7a;padding:2px 8px">Delete</button></li>'; }).join('') + '</ul></details>' : '');
 }
 async function load() { try { rows = (await call({ op: 'leads' })).rows; draw(); } catch (e) { if (e.message !== 'sign in') document.getElementById('list').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; } }
 document.querySelectorAll('.chip').forEach(function (c) { c.addEventListener('click', function () { cur = c.dataset.f; history.replaceState(null, '', '#' + cur); draw(); }); });
