@@ -110,6 +110,8 @@ dialog#tr::backdrop{background:#000a}
 .meta{margin:0;color:var(--mut);font-size:13.5px}
 .blk{border-top:1px solid var(--line);padding-top:13px}
 .blk h4{margin:0 0 8px;font-size:11px;text-transform:uppercase;letter-spacing:.1em;color:var(--mut);font-weight:700}
+.stt.live{background:#34d39926;color:#6ee7b7;animation:pulse 1.6s infinite}.stt.done{background:#34d39922;color:#6ee7b7}
+.steps .s.now i{background:#34d399;animation:pulse 1.4s infinite}.steps .s.now{color:#6ee7b7;font-weight:700}
 .steps{display:flex;gap:6px;margin:0 0 8px}
 .steps .s{flex:1;font-size:12.5px;color:#6b7694;text-align:center;padding-top:14px;position:relative}
 .steps .s i{position:absolute;top:0;left:0;right:0;height:5px;border-radius:9px;background:#ffffff1c}
@@ -130,7 +132,7 @@ dialog#tr::backdrop{background:#000a}
 .more .menu{position:absolute;right:0;bottom:calc(100% + 8px);z-index:5;min-width:230px;display:flex;flex-direction:column;gap:6px;background:#141b33;border:1px solid var(--line);border-radius:14px;padding:10px;box-shadow:0 18px 50px #000a}
 .more .menu .btn{text-align:left;width:100%}
 </style></head><body><div class="bg"><i></i><i></i><i></i></div><div class="wrap">
-<header><div class="logo">CA</div><div><h1>Demo requests</h1><p class="sub">Read, qualify, then invite. Nobody reaches Sarah until you approve.</p></div><div class="live"><b></b>Live &middot; updates every minute</div></header>
+<header><div class="logo">CA</div><div><h1>Demo requests</h1><p class="sub">Read, qualify, then invite. Nobody reaches Sarah until you approve.</p></div><div class="live"><b></b>Live &middot; updates every minute (every 15 seconds during a call)</div></header>
 <section class="stats" id="stats"></section>
 <div class="cfg" id="cfg"></div>
 <div id="send"></div>
@@ -139,7 +141,7 @@ dialog#tr::backdrop{background:#000a}
 <footer>Private page. Do not share.</footer></div>
 <dialog id="tr"><div id="trh"><h2 id="trt">Chat and summary</h2><span><button id="trc">Copy all</button> <button id="trx">Close</button></span></div><div id="trb"></div></dialog>
 <script src="panel.js?v=6"></script><script>
-var rows = [], track = {}, cfg = {}, cur = (location.hash || '#new').slice(1);
+var tick = 0, rows = [], track = {}, cfg = {}, cur = (location.hash || '#new').slice(1);
 var TR = { restaurant: 'Restaurant or food', salon: 'Salon, barber or spa', clinic: 'Clinic or healthcare', hotel: 'Hotel or guest house', real_estate: 'Real estate', retail: 'Shop or online seller', school: 'School or training', professional: 'Law, accounting or consulting', auto: 'Auto or mechanic', other: 'Something else' };
 var VOL = { upto300: 'Up to 300 (Starter)', '301to1000': '301 to 1,000 (Growth)', over1000: 'More than 1,000 (Pro)', under100: 'Under 100', '100to500': '100 to 500 (old form)', over500: 'Over 500 (old form)' };
 var STAT = { requested: 'New', asked: 'Asked more', approved: 'Approved', chatting: 'Chatting', consult_booked: 'Consultation booked', consult_done: 'Consultation done', sample_demo: 'Industry demo', won: 'Won', lost: 'Lost', declined: 'Declined' };
@@ -206,18 +208,34 @@ function plainDet() { return detRows.map(function (m) { return (m.channel === 'c
 var RECEP = [['restaurant', 'Restaurant', 'Mariam'], ['salon', 'Salon', 'Audrey'], ['realestate', 'Real estate', 'John'], ['events', 'Event centre', 'Chelsea'], ['spa', 'Spa', 'Paige'], ['hotel', 'Hotel', 'Hailey']];
 var TRADE_KEY = { restaurant: 'restaurant', salon: 'salon', hotel: 'hotel', real_estate: 'realestate' };
 function recepName(k) { var x = RECEP.filter(function (q) { return q[0] === k; })[0]; return x ? x[1] : k; }
-// Four steps: Sent, Delivered, Read, Replied. A reply proves the earlier steps even if read receipts are off.
+// One status that follows the person in real life: Sent, Delivered, Read, Replied, Chatting, then Called (or On a call now while it is happening).
+function stage(r, t) {
+  var v = t && t.invite, e = (t && t.engage) || {}, live = t && t.live;
+  if (r.status !== 'approved' && r.status !== 'chatting') return { text: STAT[r.status] || r.status, cls: '' };
+  if (live) return { text: live.closer ? 'On a call now' : 'On a demo call now', cls: ' live' };
+  if (e.level === 'called') return { text: 'Called Sarah', cls: ' done' };
+  if (e.level === 'engaged') return { text: 'Chatting', cls: '' };
+  if (e.level === 'replied') return { text: 'Replied', cls: '' };
+  if (!v) return { text: 'Approved', cls: '' };
+  if (v.status === 'failed') return { text: 'Invite not delivered', cls: '' };
+  return { text: ({ read: 'Invite read', delivered: 'Invite delivered' })[v.status] || 'Invite sent', cls: '' };
+}
+// Six steps. A later step proves the earlier ones even if read receipts are off.
 function stepper(t) {
-  var v = t && t.invite, e = (t && t.engage) || {}, rank = { accepted: 1, sent: 1, delivered: 2, read: 3 };
-  if (!v) return '<p class="muted">No automatic invite on record (sent by hand, or before tracking began).</p>';
-  var n = e.level && e.level !== 'none' ? 4 : (rank[v.status] || 0), bad = v.status === 'failed';
-  var names = ['Sent', 'Delivered', 'Read', 'Replied'];
-  var html = '<div class="steps' + (bad ? ' bad' : '') + '">' + names.map(function (nm, k) { return '<span class="s' + (!bad && k < n ? ' on' : '') + '"><i></i>' + nm + '</span>'; }).join('') + '</div>';
+  var v = t && t.invite, e = (t && t.engage) || {}, rank = { accepted: 1, sent: 1, delivered: 2, read: 3 }, live = t && t.live;
+  if (!v && !live && !(e.level && e.level !== 'none')) return '<p class="muted">No automatic invite on record (sent by hand, or before tracking began).</p>';
+  var lv = { none: 0, replied: 4, engaged: 5, called: 6 }[e.level || 'none'] || 0;
+  var bad = !!v && v.status === 'failed' && !lv && !live;
+  var n = live ? 6 : Math.max(lv, v ? (rank[v.status] || 0) : 0);
+  var names = ['Sent', 'Delivered', 'Read', 'Replied', 'Chatting', live ? 'On a call now' : 'Called'];
+  var html = '<div class="steps' + (bad ? ' bad' : '') + '">' + names.map(function (nm, k) { return '<span class="s' + (!bad && k < n ? ' on' : '') + (live && k === 5 ? ' now' : '') + '"><i></i>' + nm + '</span>'; }).join('') + '</div>';
+  if (!v) return html + '<p class="muted">Invite not on record' + (live ? ', but they are on a call right now.' : '.') + '</p>';
   var line = bad ? 'Not delivered: ' + esc(v.error || 'WhatsApp refused it') : (v.mode === 'template' ? 'Approved template' : 'Normal message') + (v.tries > 1 ? ', sent ' + v.tries + ' times' : '') + (v.read_at ? ', read ' + esc(ago(v.read_at)) : v.delivered_at ? ', delivered ' + esc(ago(v.delivered_at)) : ', waiting for WhatsApp to confirm');
   return html + '<p class="' + (bad ? 'err' : 'muted') + '">' + line + '</p>';
 }
 function activity(t) {
   var e = (t && t.engage) || {}, bits = [];
+  if (t && t.live) return '<p class="good">&#128222; On a call with ' + (t.live.closer ? 'Sarah' : 'a demo receptionist') + ' right now &middot; started ' + esc(ago(t.live.since)) + '</p>';
   if (!t || !t.invite) return '';
   if (e.level === 'none') return '<p class="muted">No reply yet.</p>';
   bits.push(e.level === 'called' ? 'Called Sarah' : e.level === 'engaged' ? 'Chatting with Sarah' : 'Replied');
@@ -248,9 +266,9 @@ function card(r) {
     + (!isNew && !declined ? '<button class="btn" data-a="approve" data-id="' + r.id + '">Resend first invite</button><select class="btn" data-mv="' + r.id + '"><option value="">Move to...</option><option value="consult_booked">Consultation booked</option><option value="consult_done">Consultation done</option><option value="won">Won</option><option value="lost">Lost</option></select>' : '')
     + '<button class="btn" data-wipe="' + esc(r.wa_id) + '" data-mode="reset" data-name="' + esc(r.name) + '">Reset chat and memory</button><button class="btn no" data-wipe="' + esc(r.wa_id) + '" data-mode="delete" data-name="' + esc(r.name) + '">Delete person and all data</button></div></details>';
   var meta = esc(TR[r.trade] || r.trade) + ' &middot; ' + esc(VOL[r.volume] || r.volume) + ' &middot; ' + esc(ago(r.created_at));
-  return '<article class="lead2 ' + esc(r.score) + '"><div class="hd"><div class="av">' + esc(String(r.name || '#').trim().slice(0, 1).toUpperCase()) + '</div><div class="id"><h3>' + esc(r.name) + '</h3><p>' + esc(r.business) + ' &middot; <span class="num">+' + esc(r.wa_id) + '</span></p></div><span class="stt">' + esc(STAT[r.status] || r.status) + '</span></div>'
+  return '<article class="lead2 ' + esc(r.score) + '"><div class="hd"><div class="av">' + esc(String(r.name || '#').trim().slice(0, 1).toUpperCase()) + '</div><div class="id"><h3>' + esc(r.name) + '</h3><p>' + esc(r.business) + ' &middot; <span class="num">+' + esc(r.wa_id) + '</span></p></div><span class="stt' + stage(r, t).cls + '">' + esc(stage(r, t).text) + '</span></div>'
     + '<p class="meta">' + meta + ' <span class="sc ' + esc(r.score) + '">' + esc(r.score) + '</span></p>'
-    + (isNew || declined ? '' : '<div class="blk"><h4>First invitation</h4>' + stepper(t) + activity(t) + '</div>' + s2Block(r))
+    + (isNew || declined ? '' : '<div class="blk"><h4>' + (t && t.live ? 'Live now' : 'First invitation') + '</h4>' + stepper(t) + activity(t) + '</div>' + s2Block(r))
     + '<details class="dt"><summary>Why ' + esc(r.score) + '</summary><p>' + esc(r.score_reason || '') + '</p><p>Decides the purchase: ' + (r.decider === 'yes' ? 'Yes' : 'No, reports to someone') + '</p>' + (r.note ? '<p>Note: ' + esc(r.note) + '</p>' : '') + '</details>'
     + '<div class="acts">' + primary + more + '</div></article>';
 }
@@ -311,5 +329,5 @@ document.addEventListener('click', async function (e) {
   if (e.target.id === 'hide') document.getElementById('send').className = '';
 });
 document.addEventListener('change', async function (e) { var m = e.target.closest('[data-mv]'); if (m && m.value) { try { await call({ op: 'request_decide', id: m.dataset.mv, action: m.value }); } catch (x) { alert(x.message); } load(); } });
-if (!session()) signIn(); else { load(); setInterval(function () { if (!document.hidden && !document.querySelector('.s2:not([hidden]), .more[open]')) load(); }, 60000); }
+if (!session()) signIn(); else { load(); setInterval(function () { var anyLive = Object.keys(track).some(function (k) { return track[k] && track[k].live; }); if (!document.hidden && (anyLive || ++tick % 4 === 0) && !document.querySelector('.s2:not([hidden]), .more[open]')) load(); }, 15000); }
 </script></body></html>
