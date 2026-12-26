@@ -60,6 +60,7 @@ h4{margin:18px 0 6px;font-size:13px;color:#c4cce4;text-transform:uppercase;lette
 .hist .h{display:grid;grid-template-columns:104px 1fr;gap:10px;padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px}.hist time{color:var(--mut);font-size:12.5px}
 .kv{display:grid;grid-template-columns:140px 1fr;gap:4px 12px;font-size:13.5px}.kv span{color:var(--mut)}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.checks{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px;margin:8px 0}.pick{display:flex;gap:8px;align-items:center;background:#ffffff0c;border:1px solid var(--line);border-radius:12px;padding:8px 10px;font-size:13.5px;cursor:pointer}.pick small{display:block;color:var(--mut);font-size:12px}
 </style></head><body><div class="wrap">
 <header><div><h1>Live demo activity</h1><p class="sub">One card per person. Click any step to see what happened there.</p></div><div class="live"><b></b>Refreshes every 30 s</div></header>
 <div class="bar" id="bar"></div>
@@ -67,10 +68,11 @@ h4{margin:18px 0 6px;font-size:13px;color:#c4cce4;text-transform:uppercase;lette
 </div>
 <dialog id="dlg"><div id="dh"><h2 id="dt">Details</h2><button class="btn" id="dc">Copy all</button><button class="btn" id="dx">Close</button></div><div id="db"></div></dialog>
 <script src="panel.js?v=7"></script><script>
-var D = { live: null, req: null, leads: null }, tab = 'need', q = '', plain = [], DS = null, DT = null;
+var D = { live: null, req: null, leads: null, acc: null }, tab = 'need', q = '', plain = [], DS = null, DT = null;
 var STEPS = ['Demo requested', 'Spoke with Sarah', 'Consultation', 'Tried demo', 'Onboarding'];
 var RN = { restaurant: 'restaurant', salon: 'salon', realestate: 'real estate', events: 'events', spa: 'spa', hotel: 'hotel' };
 var CLOSER = 'Sarah closer';
+var RECEP = [['restaurant', 'Restaurant', 'Mariam'], ['salon', 'Salon', 'Audrey'], ['realestate', 'Real estate', 'John'], ['events', 'Event centre', 'Chelsea'], ['spa', 'Spa', 'Paige'], ['hotel', 'Hotel', 'Hailey']];
 function when(t) { try { return new Date(t).toLocaleString('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
 function ago(t) { var s = (Date.now() - new Date(t).getTime()) / 1000; if (isNaN(s)) return ''; if (s < 60) return 'just now'; var m = Math.floor(s / 60); if (m < 60) return m + ' min ago'; var h = Math.floor(m / 60); return h < 24 ? h + ' h ago' : Math.floor(h / 24) + ' d ago'; }
 function cut(t, n) { t = String(t || ''); if (t.length <= n) return t; t = t.slice(0, n); return t.slice(0, Math.max(t.lastIndexOf(' '), 40)) + '…'; }
@@ -128,7 +130,7 @@ function card(x) {
   var act = n.btn ? (n.href ? '<a class="btn go" ' + (n.ext ? 'target="_blank" rel="noopener" ' : '') + 'href="' + esc(n.href) + '">' + esc(n.btn) + '</a>' : '<button class="btn go" data-stage="' + esc(x.wa) + '|' + n.stage + '">' + esc(n.btn) + '</button>') : '<span class="btn wait">' + esc(n.wait || '') + '</span>';
   return '<article class="card' + (n.btn ? ' need' : '') + '"><div class="top"><div class="av">' + esc(String(nm).replace(/^\+/, '#').trim().slice(0, 1).toUpperCase()) + '</div><div class="who"><h3>' + esc(nm) + '</h3><p>' + (x.biz ? esc(x.biz) + ' · ' : '') + '+' + esc(x.wa) + '</p></div><span class="when">' + (live ? '<span style="color:var(--go)">● live now</span>' : esc(ago(x.last))) + '</span></div>'
     + stepHtml(x) + '<p class="now"><b>Now:</b> ' + esc(n.say) + '</p>'
-    + '<div class="foot">' + act + '<button class="btn" data-stage="' + esc(x.wa) + '|' + x.cur + '">Details</button><details class="more"><summary class="btn">⋯</summary><div class="menu"><button class="btn" data-rn="' + esc(x.wa) + '" data-cur="' + esc(x.name) + '">Fix name</button></div></details></div></article>';
+    + '<div class="foot">' + act + '<button class="btn" data-stage="' + esc(x.wa) + '|' + x.cur + '">Details</button><details class="more"><summary class="btn">⋯</summary><div class="menu"><button class="btn" data-rn="' + esc(x.wa) + '" data-cur="' + esc(x.name) + '">Fix name</button><button class="btn" data-act="reset" data-wa="' + esc(x.wa) + '" data-id="">Clear data</button></div></details></div></article>';
 }
 function draw() {
   if (!D.live || !D.req) return;
@@ -148,11 +150,31 @@ function draw() {
   var list = (tab === 'need' ? need : tab === 'wait' ? wait : P).filter(f);
   m.innerHTML = list.length ? '<div class="grid">' + list.map(card).join('') + '</div>' : '<div class="empty">' + (tab === 'need' ? 'Nobody needs you right now.' : 'Nobody here.') + '</div>';
 }
-async function load() { try { var r = await Promise.all([call({ op: 'live' }), call({ op: 'requests' }), call({ op: 'leads' })]); D.live = r[0]; D.req = r[1]; D.leads = r[2]; if (DS) refreshStage(); else draw(); } catch (e) { if (e.message !== 'sign in') document.getElementById('main').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; } }
+async function load() { try { var r = await Promise.all([call({ op: 'live' }), call({ op: 'requests' }), call({ op: 'leads' }), call({ op: 'access_list' }).catch(function () { return null; })]); D.live = r[0]; D.req = r[1]; D.leads = r[2]; D.acc = r[3]; if (DS) refreshStage(); else draw(); } catch (e) { if (e.message !== 'sign in') document.getElementById('main').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; } }
 function hist(rows) { rows = rows.filter(function (h) { return h.at; }).sort(function (a, b) { return String(a.at).localeCompare(String(b.at)); }); return rows.length ? '<div class="hist">' + rows.map(function (h) { return '<div class="h"><time>' + esc(when(h.at)) + '</time><div>' + esc(h.text) + '</div></div>'; }).join('') + '</div>' : '<p class="sub">Nothing recorded yet.</p>'; }
 function msgs(chat) { return chat.length ? chat.map(function (m) { plain.push((m.dir === 'in' ? 'CUSTOMER' : 'SARAH') + ' (' + m.where + ', ' + when(m.at) + '): ' + m.text); return '<div class="m ' + (m.dir === 'in' ? 'in' : 'out') + '"><small>' + esc(m.where) + ' · ' + esc(when(m.at)) + '</small>' + esc(m.text) + '</div>'; }).join('') : '<p class="sub">No messages.</p>'; }
 function callBox(cs) { return cs.length ? cs.map(function (c) { return '<div class="box"><b>' + esc(c.agent) + '</b> · ' + esc(when(c.start)) + ' · ' + c.secs + ' s' + (c.bad ? ' · <span style="color:var(--bad)">problem</span>' : '') + '<br>' + esc(c.title || 'Phone call') + ' <button class="btn" data-call="' + esc(c.id) + '">Read call</button></div>'; }).join('') : '<p class="sub">No phone calls.</p>'; }
 function kv(rows) { return '<div class="box kv">' + rows.filter(function (r) { return r[1] !== '' && r[1] != null; }).map(function (r) { return '<span>' + esc(r[0]) + '</span><div>' + esc(r[1]) + '</div>'; }).join('') + '</div>'; }
+function acc(x, src) { return ((D.acc && D.acc.rows) || []).filter(function (a) { return String(a.wa_id) === x.wa && a.src === src; })[0] || null; }
+function expTxt(a) { return a.expires_at ? (a.expired ? 'ended ' : 'until ') + when(a.expires_at) : 'no end date'; }
+function ab(act, x, label, cls, extra) { return '<button class="btn' + (cls ? ' ' + cls : '') + '" data-act="' + act + '" data-wa="' + esc(x.wa) + '" data-id="' + esc(x.r ? x.r.id : '') + '"' + (extra || '') + '>' + esc(label) + '</button>'; }
+function approvalBlock(x) {
+  var r = x.r, st = r ? r.status : '', a = acc(x, 'closer'), h = '<h4>Approval and access</h4><div class="box">Sarah chat and call access: ' + (a ? '<b>open</b>, ' + esc(expTxt(a)) + (a.msg_cap ? ' · up to ' + a.msg_cap + ' messages' : '') : '<b>not open</b>') + '</div><div class="acts">';
+  if (r && (st === 'requested' || st === 'asked' || st === 'declined')) h += ab('approve', x, 'Approve and send invite', 'go');
+  if (r && st === 'requested') h += ab('ask', x, 'Ask a question first');
+  if (r && st !== 'declined') h += ab('decline', x, 'Decline');
+  if (r && !(st === 'requested' || st === 'asked' || st === 'declined')) h += ab('approve', x, 'Resend invite');
+  h += a ? ab('extend', x, 'Extend 7 days') + ab('revoke-closer', x, 'Revoke access') : (r && st !== 'requested' && st !== 'asked' ? ab('extend', x, 'Give access (7 days)') : '');
+  return h + '</div>';
+}
+function dataBlock(x) { return '<h4>Clear data</h4><p class="sub">This removes everything saved about this person (chats, summary, memory, orders), for the closer and the sample receptionists together.</p><div class="acts">' + ab('reset', x, 'Reset: start from the beginning') + ab('delete', x, 'Delete person completely') + '</div>'; }
+function demoBlock(x) {
+  var d = x.d, on = d && d.active && d.trades && d.trades.length, a = acc(x, 'demo'), all = on && d.trades.indexOf('all') >= 0;
+  var h = '<h4>Approval and checklist</h4><div class="box">' + (on ? 'Approved for ' + esc(approvedFor(x)) + (a ? ', ' + esc(expTxt(a)) : '') : 'Not approved for any receptionist yet.') + '</div>';
+  if (!x.r) return h + '<p class="sub">This person has no request, so receptionist demos can only be given from the Access list page.</p>';
+  h += '<div class="checks">' + RECEP.map(function (q) { var t = on && (all || d.trades.indexOf(q[0]) >= 0); return '<label class="pick"><input type="checkbox" data-rc="' + q[0] + '"' + (t ? ' checked' : '') + '><span>' + q[1] + '<small>' + q[2] + '</small></span></label>'; }).join('') + '</div>';
+  return h + '<div class="acts">' + ab('receptionist', x, on ? 'Update and send invite' : 'Approve and send invite', 'go') + (on ? ab('revoke-demo', x, 'Revoke demo access') : '') + '</div>';
+}
 function stageBody(x, i, J, IV) {
   var r = x.r || {}, sum = (x.K && x.K.chat_summary) || (x.L && x.L.summary) || '', chat = (J && J.chat) || [], calls = (J && J.calls) || [];
   var cChat = chat.filter(function (m) { return m.where === CLOSER; }), dChat = chat.filter(function (m) { return m.where !== CLOSER; });
@@ -163,36 +185,40 @@ function stageBody(x, i, J, IV) {
     h += kv([['Business', r.business], ['Industry', r.trade], ['Monthly chats', r.volume], ['Decides to buy', r.decider === 'yes' ? 'Yes' : r.decider ? 'No, reports to someone' : ''], ['Rating', r.score ? r.score + (r.score_reason ? ' · ' + r.score_reason : '') : ''], ['Status', r.status], ['Your note', r.note]]);
     hs.push({ at: r.created_at, text: 'Asked for a demo.' }); if (r.decided_at) hs.push({ at: r.decided_at, text: 'You set the status to ' + r.status + '.' });
     ((IV && IV.invites) || []).forEach(function (v) { var k = v.mode === 'template' ? 'template' : 'normal message'; hs.push({ at: v.accepted_at, text: 'Invitation (' + k + ') accepted by WhatsApp.' }); hs.push({ at: v.sent_at, text: 'Invitation sent.' }); hs.push({ at: v.delivered_at, text: 'Invitation delivered.' }); hs.push({ at: v.read_at, text: 'Invitation read.' }); hs.push({ at: v.failed_at, text: 'Invitation FAILED' + (v.error_text ? ': ' + v.error_text : '') + '.' }); });
-    return h + '<h4>History</h4>' + hist(hs);
+    return h + approvalBlock(x) + '<h4>History</h4>' + hist(hs);
   }
   if (i === 1) {
     h += '<h4>Summary' + (x.K && x.K.lead_rating ? ' · rated ' + esc(x.K.lead_rating) : '') + '</h4><div class="box">' + (sum ? esc(sum) : 'No summary yet.') + '</div>';
     if (cChat.length) hs.push({ at: cChat[0].at, text: 'First message to Sarah (' + cChat.filter(function (m) { return m.dir === 'in'; }).length + ' from them in total).' });
     cCalls.forEach(function (c) { hs.push({ at: c.start, text: 'Phone call · ' + (c.title || 'call') + ' · ' + c.secs + ' s' + (c.bad ? ' · problem' : '') }); });
-    return h + '<h4>History</h4>' + hist(hs) + '<h4>Phone calls</h4>' + callBox(cCalls) + '<h4>Chat with Sarah</h4>' + msgs(cChat);
+    var ca = acc(x, 'closer'); h += '<div class="box">Access to Sarah: ' + (ca ? '<b>open</b>, ' + esc(expTxt(ca)) : '<b>not open</b> (set in the first step)') + '</div>';
+    return h + '<h4>History</h4>' + hist(hs) + '<h4>Phone calls</h4>' + callBox(cCalls) + '<h4>Chat and call lines with Sarah</h4>' + msgs(cChat) + dataBlock(x);
   }
   if (i === 2) {
-    var k = x.K || {};
-    h += kv([['Consultation asked', k.consultation_wanted ? 'Yes' : 'Not yet'], ['Asked for a person', k.wants_person ? 'Yes' : ''], ['Team has taken over', k.human_takeover ? 'Yes' : ''], ['Need', k.need], ['Status', r.status]]);
+    var k = x.K || {}, bk = /consult|book|slot|schedule|appointment|team|alert|spelling/i;
+    h += kv([['Consultation asked', k.consultation_wanted ? 'Yes' : 'Not yet'], ['Asked for a person', k.wants_person ? 'Yes' : ''], ['Team has taken over', k.human_takeover ? 'Yes' : ''], ['Need', k.need], ['Rating', k.lead_rating], ['Status', r.status]]);
     h += '<h4>Booking summary</h4><div class="box">' + (sum ? esc(sum) : 'Nothing yet.') + '</div>';
-    if (x.r && x.st[2].s !== 'todo') h += '<div class="acts"><a class="btn go" target="_blank" rel="noopener" href="https://wa.me/' + esc(x.wa) + '">Message on WhatsApp</a><button class="btn" data-mv="' + esc(r.id) + '|consult_done">Mark consultation done</button></div>';
-    return h + '<h4>Latest chat</h4>' + msgs(cChat.slice(-14));
+    h += '<div class="acts"><a class="btn go" target="_blank" rel="noopener" href="https://wa.me/' + esc(x.wa) + '">Message on WhatsApp</a>' + (x.r ? '<button class="btn" data-mv="' + esc(r.id) + '|consult_booked">Mark booked</button><button class="btn" data-mv="' + esc(r.id) + '|consult_done">Mark consultation done</button>' : '') + '</div>';
+    cCalls.filter(function (c) { return bk.test(c.title || ''); }).forEach(function (c) { hs.push({ at: c.start, text: 'Phone call · ' + c.title + ' · ' + c.secs + ' s' }); });
+    var bl = cChat.filter(function (m) { return bk.test(m.text); });
+    bl.forEach(function (m) { hs.push({ at: m.at, text: (m.dir === 'in' ? 'Customer: ' : 'Sarah: ') + cut(m.text, 160) }); });
+    return h + '<h4>Consultation history</h4>' + hist(hs) + '<h4>Phone calls about it</h4>' + callBox(cCalls.filter(function (c) { return bk.test(c.title || ''); })) + '<h4>Lines about booking</h4>' + msgs(bl);
   }
   if (i === 3) {
-    var ap = approvedFor(x); h += kv([['Approved for', ap || 'Not approved yet']]);
+    h += demoBlock(x);
     h += '<h4>Summary</h4><div class="box">' + (x.L && x.L.summary && !/^CONSULTATION/i.test(x.L.summary) ? esc(x.L.summary) : 'No demo report yet.') + '</div>';
     if (x.L && x.L.demo_contact_id) h += '<div class="acts"><button class="btn go" data-sum="' + esc(x.L.demo_contact_id) + '">Write demo report</button></div>';
     if (dChat.length) hs.push({ at: dChat[0].at, text: 'Started a sample receptionist chat.' });
     dCalls.forEach(function (c) { hs.push({ at: c.start, text: 'Phoned ' + c.agent + ' · ' + c.secs + ' s' + (c.bad ? ' · problem' : '') }); });
     ((J && J.orders) || []).forEach(function (o) { hs.push({ at: o.created_at, text: 'Order ' + (o.ref || '') + ' · ' + (o.type || '') + ' · ' + (o.status || '') }); });
-    return h + '<h4>History</h4>' + hist(hs) + '<h4>Phone calls</h4>' + callBox(dCalls) + '<h4>Sample chat</h4>' + msgs(dChat);
+    return h + '<h4>History</h4>' + hist(hs) + '<h4>Phone calls</h4>' + callBox(dCalls) + '<h4>Everything they did in the demo</h4>' + msgs(dChat) + dataBlock(x);
   }
   h += kv([['Status', r.status || 'no request on file'], ['Your note', r.note]]);
   if (x.r) h += '<div class="acts"><button class="btn go" data-mv="' + esc(r.id) + '|won">Mark as won</button><button class="btn" data-mv="' + esc(r.id) + '|lost">Mark as lost</button></div>';
   return h + '<p class="sub">Onboarding steps will appear here once a customer is won.</p>';
 }
 async function refreshStage() {
-  if (!DS) return; var x = people().filter(function (p) { return p.wa === DS.wa; })[0]; if (!x) return;
+  if (!DS || DS.dirty) return; var x = people().filter(function (p) { return p.wa === DS.wa; })[0]; if (!x) return;
   var db = document.getElementById('db'), top = db.scrollTop, J = null, IV = null;
   try { J = await call({ op: 'live_person', wa_id: x.wa }); } catch (e) { }
   if (DS.i === 0 && x.r) { try { IV = await call({ op: 'request_detail', id: x.r.id }); } catch (e) { } }
@@ -208,12 +234,28 @@ function openStage(wa, i) {
 }
 function closeDlg() { DS = null; clearInterval(DT); var d = document.getElementById('dlg'); if (d.open) d.close(); draw(); }
 function openDlg(title, html, pl) { DS = null; clearInterval(DT); plain = pl || []; document.getElementById('dt').textContent = title; document.getElementById('db').innerHTML = html; var d = document.getElementById('dlg'); if (!d.open) d.showModal(); }
+async function doAct(b) {
+  var a = b.dataset.act, wa = b.dataset.wa, id = b.dataset.id, x = people().filter(function (p) { return p.wa === wa; })[0], nm = (x && x.name) || '+' + wa, j;
+  try {
+    if (a === 'approve') { if (!confirm('This sends the invitation to ' + nm + ' on WhatsApp. Continue?')) return; j = await call({ op: 'request_decide', id: id, action: 'approve' }); alert(j.error || (j.sent && j.sent.ok ? 'Approved. Invitation sent.' : 'Approved, but the invitation did NOT send: ' + (j.sent && j.sent.error))); }
+    else if (a === 'ask') { j = await call({ op: 'request_decide', id: id, action: 'ask' }); if (j.link) window.open(j.link, '_blank'); }
+    else if (a === 'decline') { if (!confirm('Decline ' + nm + '? Their Sarah access closes.')) return; j = await call({ op: 'request_decide', id: id, action: 'decline' }); }
+    else if (a === 'receptionist') { var picks = [].slice.call(document.querySelectorAll('[data-rc]')).filter(function (c) { return c.checked; }).map(function (c) { return c.dataset.rc; }); if (!picks.length) { alert('Tick at least one receptionist.'); return; } if (!confirm('Approve ' + nm + ' for ' + picks.join(', ') + ' and send the invitation on WhatsApp?')) return; j = await call({ op: 'request_decide', id: id, action: 'receptionist', trades: picks }); alert(j.error || (j.sent && j.sent.ok ? 'Approved for 14 days. Invitation sent.' : 'Approved, but the invitation did NOT send: ' + (j.sent && j.sent.error))); }
+    else if (a === 'revoke-closer' || a === 'revoke-demo') { if (!confirm('Revoke ' + (a === 'revoke-closer' ? 'Sarah' : 'receptionist demo') + ' access for ' + nm + '? They lose it straight away.')) return; j = await call({ op: 'access_remove', wa_id: wa, src: a === 'revoke-closer' ? 'closer' : 'demo' }); }
+    else if (a === 'extend') { j = await call({ op: 'access_add', wa_id: wa, label: (x && x.biz) || '', level: 'closer', days: 7 }); }
+    else if (a === 'reset' || a === 'delete') { var del = a === 'delete'; if (!confirm((del ? 'DELETE ' : 'Reset ') + nm + '? ' + (del ? 'This removes them completely and cannot be undone.' : 'They will start from the beginning. This cannot be undone.'))) return; j = await call({ op: 'person_wipe', wa_id: wa, mode: del ? 'delete' : 'reset', confirm: true }); alert(j.ok ? (del ? 'Deleted.' : 'Reset.') : (j.error || 'Something went wrong')); if (del && DS) { closeDlg(); } }
+    if (j && j.error && a !== 'approve' && a !== 'receptionist') alert(j.error);
+  } catch (e) { alert(e.message); }
+  if (DS) DS.dirty = false; load();
+}
 document.addEventListener('input', function (e) { if (e.target.id === 'q') { q = e.target.value; draw(); } });
+document.addEventListener('change', function (e) { if (e.target.dataset && e.target.dataset.rc && DS) DS.dirty = true; });
 document.getElementById('dlg').addEventListener('cancel', function () { DS = null; clearInterval(DT); });
 document.addEventListener('click', async function (e) {
   var b;
   if (e.target.id === 'dx') { closeDlg(); return; }
   if (e.target.id === 'dc') { navigator.clipboard.writeText(plain.join('\n')); e.target.textContent = 'Copied'; setTimeout(function () { e.target.textContent = 'Copy all'; }, 1200); return; }
+  if ((b = e.target.closest('[data-act]'))) { doAct(b); return; }
   if ((b = e.target.closest('[data-tab]'))) { tab = b.dataset.tab; draw(); return; }
   if ((b = e.target.closest('[data-rn]'))) { var n = await fixName(b.dataset.rn, b.dataset.cur); if (n) load(); return; }
   if ((b = e.target.closest('[data-mv]'))) { var p = b.dataset.mv.split('|'); if (!confirm('Set this person to "' + p[1].replace('_', ' ') + '"?')) return; try { await call({ op: 'request_decide', id: p[0], action: p[1] }); } catch (x) { alert(x.message); } load(); return; }
