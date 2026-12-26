@@ -10,6 +10,16 @@ async function call(body) {
   if (!r.ok) throw new Error(j.error || 'Could not load.');
   return j;
 }
+
+// Fix a wrong or misspelled name everywhere it is kept. Returns the saved name, or '' when nothing changed.
+async function fixName(wa, current) {
+  var n = window.prompt('Correct name for +' + wa + ':', current || '');
+  if (n === null) return '';
+  n = n.replace(/\s+/g, ' ').trim();
+  if (!n || n === current) return '';
+  try { var j = await call({ op: 'rename', wa_id: String(wa), name: n }); if (!j.ok) { window.alert(j.error || 'Could not save the name.'); return ''; } return j.name; }
+  catch (e) { window.alert(e.message || 'Could not save the name.'); return ''; }
+}
 function signIn() {
   if (document.getElementById('gate')) return;
   var g = document.createElement('div'); g.id = 'gate';
@@ -27,7 +37,7 @@ function signIn() {
 
 // One menu bar for every dashboard page (22 Dec 2026). Add a new page by adding one line to PAGES.
 var MENU_GROUPS = [
-  ['People', [['requests.html', 'Demo requests'], ['index.html', 'Conversations (leads)'], ['access.html', 'Access list'], ['clear.html', 'Clear memory']]],
+  ['People', [['live.html', 'Live demo activity'], ['requests.html', 'Demo requests'], ['index.html', 'Conversations (leads)'], ['access.html', 'Access list'], ['clear.html', 'Clear memory']]],
   ['Samples', [['kitchen.html', 'Restaurant kitchen']]],
   ['Quality', [['review.html', 'Weekly review']]]
 ];

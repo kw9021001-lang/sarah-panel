@@ -87,7 +87,7 @@ footer{padding:10px 0 40px;text-align:center;color:#5d6788;font-size:12px}
 <div id="list"><div class="empty">Loading&hellip;</div></div>
 <footer>Private page. Do not share. <a href="requests.html" style="color:#8b95b3">Demo requests</a> &middot; <a href="kitchen.html" style="color:#8b95b3">Kitchen screen</a></footer></div>
 <dialog id="tr"><div id="trh"><h2 id="trt">Full transcript</h2><span><button id="trc">Copy all</button> <button id="trx">Close</button></span></div><div id="trb"></div></dialog>
-<script src="panel.js?v=6"></script><script>
+<script src="panel.js?v=7"></script><script>
 var rows = [], cur = (location.hash || '#all').slice(1), q = document.getElementById('q');
 function ago(t) { var s = (Date.now() - new Date(t).getTime()) / 1000; if (isNaN(s)) return ''; if (s < 60) return 'just now'; var m = Math.floor(s / 60); if (m < 60) return m + ' min ago'; var h = Math.floor(m / 60); return h < 24 ? h + ' h ago' : Math.floor(h / 24) + ' d ago'; }
 function ini(n) { var p = String(n || '').trim().split(/\s+/).filter(Boolean); return (p.length ? p.slice(0, 2).map(function (w) { return w[0]; }).join('') : '#').toUpperCase(); }
@@ -124,7 +124,7 @@ function card(r) {
   var rt = RANK[r.lead_rating] != null ? r.lead_rating : 'new';
   var tags = (r.consultation_wanted ? '<span class="tag go">Wants free consultation</span>' : '') + (r.wants_person ? '<span class="tag">Asked for a person</span>' : '');
   return '<article class="lead ' + rt + '"><div class="top"><div class="av">' + esc(ini(r.confirmed_name)) + '</div><div class="who"><h3>' + esc(r.confirmed_name || 'Name not given') + '</h3><button class="num" data-copy="+' + esc(r.wa_id) + '" title="Copy number">+' + esc(r.wa_id) + '</button></div><span class="badge ' + rt + '">' + (rt === 'hot' ? '<i></i>' : '') + rt + '</span></div>'
-    + (r.business ? '<p class="biz">' + esc(r.business) + '</p>' : '') + (r.need ? '<div class="need"><span>Need</span>' + esc(r.need) + '</div>' : '') + (r.chat_summary ? '<p class="sum">' + sumHtml(r.chat_summary) + '</p>' : '') + '<button class="trb" data-tr="' + esc(r.id) + '" data-name="' + esc(r.confirmed_name || r.business || ('+' + r.wa_id)) + '">Full transcript</button> <button class="trb" data-rr="' + esc(r.id) + '">Refresh report</button> <button class="trb" data-del="' + esc(r.wa_id) + '" data-name="' + esc(r.confirmed_name || r.business || ('+' + r.wa_id)) + '" style="color:#ff6b7a">Delete person and all data</button>'
+    + (r.business ? '<p class="biz">' + esc(r.business) + '</p>' : '') + (r.need ? '<div class="need"><span>Need</span>' + esc(r.need) + '</div>' : '') + (r.chat_summary ? '<p class="sum">' + sumHtml(r.chat_summary) + '</p>' : '') + '<button class="trb" data-tr="' + esc(r.id) + '" data-name="' + esc(r.confirmed_name || r.business || ('+' + r.wa_id)) + '">Full transcript</button> <button class="trb" data-rn="' + esc(r.wa_id) + '" data-cur="' + esc(r.confirmed_name || '') + '">Fix name</button> <button class="trb" data-rr="' + esc(r.id) + '">Refresh report</button> <button class="trb" data-del="' + esc(r.wa_id) + '" data-name="' + esc(r.confirmed_name || r.business || ('+' + r.wa_id)) + '" style="color:#ff6b7a">Delete person and all data</button>'
     + '<div class="foot"><div class="tags">' + tags + '</div><button class="tk' + (r.human_takeover ? ' on' : '') + '" data-id="' + esc(r.id) + '" data-on="' + (r.human_takeover ? 0 : 1) + '">' + (r.human_takeover ? 'You are replying. Tap to hand back to the receptionist' : 'I will reply myself (pause the receptionist)') + '</button><time>' + ago(r.updated_at) + '</time></div></article>';
 }
 function draw() {
@@ -145,6 +145,8 @@ async function load() { try { rows = (await call({ op: 'leads' })).rows; draw();
 document.querySelectorAll('.chip').forEach(function (c) { c.addEventListener('click', function () { cur = c.dataset.f; history.replaceState(null, '', '#' + cur); draw(); }); });
 q.addEventListener('input', draw);
 document.addEventListener('click', async function (e) {
+  var rn = e.target.closest('[data-rn]');
+  if (rn) { var nn = await fixName(rn.dataset.rn, rn.dataset.cur); if (nn) load(); return; }
   var t = e.target.closest('.tk');
   if (t) { t.disabled = true; try { await call({ op: 'takeover', id: t.dataset.id, on: t.dataset.on === '1' }); } catch (x) { alert(x.message); } return load(); }
   var dl = e.target.closest('[data-del]');

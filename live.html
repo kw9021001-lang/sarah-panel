@@ -1,0 +1,96 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Live demo activity</title><link rel="stylesheet" href="gate.css"><style>
+:root{--bg:#0b1020;--ink:#e8ecf7;--mut:#8b95b3;--line:#ffffff17;--go:#34d399;--bad:#ff6b7a}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.55 system-ui,-apple-system,Segoe UI,sans-serif;color:var(--ink);background:var(--bg);min-height:100vh}
+.wrap{max-width:1180px;margin:0 auto;padding:0 22px 60px}
+header{display:flex;align-items:center;gap:14px;padding:26px 0 8px}
+h1{margin:0;font-size:24px}.sub{margin:0;color:var(--mut);font-size:13.5px}
+.live{margin-left:auto;display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--mut);background:#ffffff0d;border:1px solid var(--line);padding:7px 14px;border-radius:99px}
+.live b{width:8px;height:8px;border-radius:50%;background:var(--go);animation:p 2s infinite}@keyframes p{50%{opacity:.35}}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px;margin:20px 0}
+.stat{background:#ffffff0c;border:1px solid var(--line);border-radius:18px;padding:16px 18px}.stat .n{display:block;font-size:34px;font-weight:750}.stat .l{color:var(--mut);font-size:13px}
+.stat.bad .n{color:var(--bad)}
+.cols{display:grid;grid-template-columns:1.1fr .9fr;gap:20px}@media(max-width:900px){.cols{grid-template-columns:1fr}}
+h2{font-size:15px;margin:22px 0 10px;color:#c4cce4;letter-spacing:.02em;text-transform:uppercase}
+.card{background:#ffffff0c;border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px}
+.card h3{margin:0;font-size:16px}.card p{margin:4px 0;font-size:13.5px;color:#c4cce4}.num{color:var(--mut);font-size:12.5px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.btn{font:inherit;font-size:13px;color:var(--ink);background:#ffffff12;border:1px solid var(--line);border-radius:99px;padding:6px 14px;cursor:pointer}.btn:hover{background:#ffffff1f}
+.pill{display:inline-block;font-size:11.5px;padding:2px 9px;border-radius:99px;background:#2563eb33;color:#9cc0ff;margin-right:4px}
+.pill.call{background:#0d948833;color:#7fe5d6}
+.ev{display:grid;grid-template-columns:78px 1fr;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.ev time{color:var(--mut);font-size:12px}.ev.bad{color:var(--bad)}.ev small{color:var(--mut)}
+.err{border-color:#ff6b7a55;background:#ff6b7a12}
+.empty{color:var(--mut);padding:14px 0}
+dialog{width:min(780px,94vw);max-height:88vh;background:#121933;color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:0}
+dialog::backdrop{background:#000a}
+#trh{display:flex;gap:10px;align-items:center;padding:14px 18px;border-bottom:1px solid var(--line);position:sticky;top:0;background:#121933}
+#trh h2{margin:0;flex:1;font-size:16px;text-transform:none}#trb{padding:14px 18px;overflow:auto;max-height:70vh}
+.m{margin:6px 0;padding:8px 12px;border-radius:12px;font-size:14px;white-space:pre-wrap;max-width:88%}
+.m.in{background:#2563eb2e}.m.out{background:#ffffff12;margin-left:auto}.m small{display:block;color:var(--mut);font-size:11px}
+.m.tool{background:#a78bfa1f;font-size:12px}.m.badt{background:#ff6b7a22}
+</style></head><body><div class="wrap">
+<header><div><h1>Live demo activity</h1><p class="sub">Everyone who chatted or called a sample receptionist or the closer, newest first. Last 7 days.</p></div><div class="live"><b></b>Refreshes every 30 seconds</div></header>
+<section class="stats" id="stats"></section>
+<div id="errs"></div>
+<div class="cols"><div><h2>People</h2><div id="people"><div class="empty">Loading…</div></div></div><div><h2>Live feed</h2><div id="feed"></div></div></div>
+</div>
+<dialog id="tr"><div id="trh"><h2 id="trt">Story</h2><button class="btn" id="trc">Copy all</button><button class="btn" id="trx">Close</button></div><div id="trb"></div></dialog>
+<script src="panel.js?v=7"></script><script>
+var data = null, story = [];
+function when(t) { try { return new Date(t).toLocaleString('en-GB', { timeZone: 'Africa/Lagos', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }); } catch (e) { return ''; } }
+function ago(t) { var s = (Date.now() - new Date(t).getTime()) / 1000; if (isNaN(s)) return ''; if (s < 60) return 'just now'; var m = Math.floor(s / 60); if (m < 60) return m + ' min ago'; var h = Math.floor(m / 60); return h < 24 ? h + ' h ago' : Math.floor(h / 24) + ' d ago'; }
+function nm(p) { return p.name || ('+' + p.wa_id); }
+function draw() {
+  var d = data; if (!d) return;
+  var calls = d.events.filter(function (e) { return e.kind === 'call'; }).length;
+  document.getElementById('stats').innerHTML = [['People (7 days)', d.people.length, ''], ['Events in last 24 h', d.day_events, ''], ['Phone calls (7 days)', calls, ''], ['Problems', d.errors.length, d.errors.length ? 'bad' : '']]
+    .map(function (x) { return '<div class="stat ' + x[2] + '"><span class="n">' + x[1] + '</span><span class="l">' + x[0] + '</span></div>'; }).join('');
+  document.getElementById('errs').innerHTML = d.errors.length ? '<h2>Problems</h2>' + d.errors.slice(0, 12).map(function (e) { return '<div class="card err"><b>' + esc(e.what) + '</b> <span class="num">' + esc(when(e.at)) + '</span><p>' + esc(e.detail) + '</p>' + (e.conv ? '<div class="row"><button class="btn" data-call="' + esc(e.conv) + '">Read this call</button></div>' : '') + '</div>'; }).join('') : '<p class="empty">No problems recorded in the last 7 days.</p>';
+  document.getElementById('people').innerHTML = d.people.length ? d.people.map(function (p) {
+    return '<div class="card"><h3>' + esc(nm(p)) + ' <span class="num">+' + esc(p.wa_id) + '</span></h3><p>' + (p.business ? esc(p.business) + ' · ' : '') + esc(ago(p.last_at)) + ' · ' + p.chat_in + ' messages sent, ' + p.calls + ' call' + (p.calls === 1 ? '' : 's') + '</p><p>' + p.where.map(function (w) { return '<span class="pill' + (/\(|closer/i.test(w) && !/Sample|closer$/i.test(w) ? ' call' : '') + '">' + esc(w) + '</span>'; }).join('') + '</p>'
+      + (p.summary ? '<p>' + esc(p.summary) + '</p>' : '')
+      + '<div class="row"><button class="btn" data-story="' + esc(p.wa_id) + '">Full story</button><button class="btn" data-rn="' + esc(p.wa_id) + '" data-cur="' + esc(p.name || '') + '">Fix name</button>' + (p.demo_contact_id ? '<button class="btn" data-sum="' + esc(p.demo_contact_id) + '">Write demo summary</button>' : '') + '</div></div>';
+  }).join('') : '<div class="empty">Nobody has tried a receptionist in the last 7 days.</div>';
+  var who = {}; d.people.forEach(function (p) { who[p.wa_id] = p; });
+  document.getElementById('feed').innerHTML = d.events.slice(0, 60).map(function (e) {
+    var p = who[e.wa_id];
+    return '<div class="ev' + (e.bad ? ' bad' : '') + '"><time>' + esc(when(e.at)) + '</time><div><b>' + esc(p ? nm(p) : '+' + e.wa_id) + '</b> <small>' + esc(e.where) + ' · ' + (e.kind === 'call' ? 'phone call' : e.dir === 'in' ? 'wrote' : 'Sarah replied') + '</small><br>' + esc(e.text) + (e.conv ? ' <button class="btn" data-call="' + esc(e.conv) + '">Read call</button>' : '') + '</div></div>';
+  }).join('') || '<div class="empty">Nothing yet.</div>';
+}
+async function load() { try { data = await call({ op: 'live' }); draw(); } catch (e) { if (e.message !== 'sign in') document.getElementById('people').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; } }
+function open(title, html, plain) { story = plain; document.getElementById('trt').textContent = title; document.getElementById('trb').innerHTML = html; var d = document.getElementById('tr'); if (!d.open) d.showModal(); }
+document.addEventListener('click', async function (e) {
+  var b;
+  if (e.target.id === 'trx') { document.getElementById('tr').close(); return; }
+  if (e.target.id === 'trc') { navigator.clipboard.writeText(story.join('\n')); e.target.textContent = 'Copied'; setTimeout(function () { e.target.textContent = 'Copy all'; }, 1200); return; }
+  if ((b = e.target.closest('[data-rn]'))) { var n = await fixName(b.dataset.rn, b.dataset.cur); if (n) load(); return; }
+  if ((b = e.target.closest('[data-sum]'))) { b.disabled = true; b.textContent = 'Writing…'; try { var j = await call({ op: 'demo_summary', contact_id: b.dataset.sum }); if (j.error) alert(j.error); } catch (x) { alert(x.message); } load(); return; }
+  if ((b = e.target.closest('[data-story]'))) {
+    open('Loading…', '<p class="empty">Loading…</p>', []);
+    try {
+      var j = await call({ op: 'live_person', wa_id: b.dataset.story }); if (j.error) { open('Story', '<p class="empty">' + esc(j.error) + '</p>', []); return; }
+      var p = (data.people || []).filter(function (q) { return q.wa_id === b.dataset.story; })[0], h = '', plain = [];
+      j.chat.forEach(function (m) { h += '<div class="m ' + (m.dir === 'in' ? 'in' : 'out') + '"><small>' + esc(m.where) + ' · ' + esc(when(m.at)) + (m.kind === 'call line' ? ' · call' : '') + '</small>' + esc(m.text) + '</div>'; plain.push((m.dir === 'in' ? 'CUSTOMER' : 'SARAH') + ' (' + m.where + ', ' + when(m.at) + '): ' + m.text); });
+      if (j.calls.length) h += '<h2>Phone calls</h2>' + j.calls.map(function (c) { return '<div class="card"><b>' + esc(c.agent) + '</b> · ' + esc(when(c.start)) + ' · ' + c.secs + ' s' + (c.bad ? ' · <span style="color:var(--bad)">problem</span>' : '') + '<p>' + esc(c.title || '') + '</p><div class="row"><button class="btn" data-call="' + esc(c.id) + '">Read this call</button></div></div>'; }).join('');
+      if (j.orders.length) h += '<h2>Orders</h2>' + j.orders.map(function (o) { return '<p>' + esc(o.ref || '') + ' · ' + esc(o.type || '') + ' · ' + esc(o.status || '') + '</p>'; }).join('');
+      open(p ? nm(p) : '+' + b.dataset.story, h || '<p class="empty">No chat or call found.</p>', plain);
+    } catch (x) { open('Story', '<p class="empty">' + esc(x.message) + '</p>', []); }
+    return;
+  }
+  if ((b = e.target.closest('[data-call]'))) {
+    open('Loading call…', '<p class="empty">Loading…</p>', []);
+    try {
+      var c = await call({ op: 'call_transcript', conversation_id: b.dataset.call }); if (c.error) { open('Call', '<p class="empty">' + esc(c.error) + '</p>', []); return; }
+      var h2 = '<div class="card"><b>' + esc(c.title || 'Phone call') + '</b><p>' + esc(c.summary || 'No summary.') + '</p><p class="num">Result: ' + esc(c.success || 'unknown') + ' · ' + esc(c.status) + '</p></div>', pl = [];
+      c.turns.forEach(function (t) {
+        if (t.text) { h2 += '<div class="m ' + (t.who === 'Caller' ? 'in' : 'out') + '"><small>' + esc(t.who) + ' · ' + Math.round(t.at || 0) + ' s</small>' + esc(t.text) + '</div>'; pl.push(t.who.toUpperCase() + ': ' + t.text); }
+        t.tools.forEach(function (x) { h2 += '<div class="m tool">tool used: ' + esc(x) + '</div>'; });
+        t.errors.forEach(function (x) { h2 += '<div class="m badt">tool error: ' + esc(x) + '</div>'; pl.push('TOOL ERROR: ' + x); });
+      });
+      open(c.title || 'Phone call', h2, pl);
+    } catch (x) { open('Call', '<p class="empty">' + esc(x.message) + '</p>', []); }
+  }
+});
+if (!session()) signIn(); else { load(); setInterval(function () { if (!document.hidden) load(); }, 30000); }
+</script></body></html>

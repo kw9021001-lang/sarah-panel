@@ -140,7 +140,7 @@ dialog#tr::backdrop{background:#000a}
 <div id="list"><div class="empty">Loading&hellip;</div></div>
 <footer>Private page. Do not share.</footer></div>
 <dialog id="tr"><div id="trh"><h2 id="trt">Chat and summary</h2><span><button id="trc">Copy all</button> <button id="trx">Close</button></span></div><div id="trb"></div></dialog>
-<script src="panel.js?v=6"></script><script>
+<script src="panel.js?v=7"></script><script>
 var tick = 0, rows = [], track = {}, cfg = {}, cur = (location.hash || '#new').slice(1);
 var TR = { restaurant: 'Restaurant or food', salon: 'Salon, barber or spa', clinic: 'Clinic or healthcare', hotel: 'Hotel or guest house', real_estate: 'Real estate', retail: 'Shop or online seller', school: 'School or training', professional: 'Law, accounting or consulting', auto: 'Auto or mechanic', other: 'Something else' };
 var VOL = { upto300: 'Up to 300 (Starter)', '301to1000': '301 to 1,000 (Growth)', over1000: 'More than 1,000 (Pro)', under100: 'Under 100', '100to500': '100 to 500 (old form)', over500: 'Over 500 (old form)' };
@@ -264,6 +264,7 @@ function card(r) {
     : '<button class="btn go" data-s2="' + r.id + '">' + (on ? 'Change receptionist demos' : 'Approve for receptionist demo') + '</button><button class="btn" data-det="' + r.id + '">Chat and summary</button>';
   var more = '<details class="more"><summary class="btn">More</summary><div class="menu">'
     + (!isNew && !declined ? '<button class="btn" data-a="approve" data-id="' + r.id + '">Resend first invite</button><select class="btn" data-mv="' + r.id + '"><option value="">Move to...</option><option value="consult_booked">Consultation booked</option><option value="consult_done">Consultation done</option><option value="won">Won</option><option value="lost">Lost</option></select>' : '')
+    + '<button class="btn" data-rn="' + esc(r.wa_id) + '" data-cur="' + esc(r.name) + '">Fix name</button>'
     + '<button class="btn" data-wipe="' + esc(r.wa_id) + '" data-mode="reset" data-name="' + esc(r.name) + '">Reset chat and memory</button><button class="btn no" data-wipe="' + esc(r.wa_id) + '" data-mode="delete" data-name="' + esc(r.name) + '">Delete person and all data</button></div></details>';
   var meta = esc(TR[r.trade] || r.trade) + ' &middot; ' + esc(VOL[r.volume] || r.volume) + ' &middot; ' + esc(ago(r.created_at));
   return '<article class="lead2 ' + esc(r.score) + '"><div class="hd"><div class="av">' + esc(String(r.name || '#').trim().slice(0, 1).toUpperCase()) + '</div><div class="id"><h3>' + esc(r.name) + '</h3><p>' + esc(r.business) + ' &middot; <span class="num">+' + esc(r.wa_id) + '</span></p></div><span class="stt' + stage(r, t).cls + '">' + esc(stage(r, t).text) + '</span></div>'
@@ -292,6 +293,8 @@ function showSend(j, label) {
   s.className = 'show'; s.dataset.msg = j.message || ''; window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 document.addEventListener('click', async function (e) {
+  var rn = e.target.closest('[data-rn]');
+  if (rn) { var nn = await fixName(rn.dataset.rn, rn.dataset.cur); if (nn) load(); return; }
   var dt = e.target.closest('[data-det]'); if (dt) return openDetail(dt.dataset.det);
   var s2 = e.target.closest('[data-s2]'); if (s2) { var pn = document.getElementById('s2-' + s2.dataset.s2); if (pn) pn.hidden = !pn.hidden; return; }
   var ss = e.target.closest('[data-s2send]');
